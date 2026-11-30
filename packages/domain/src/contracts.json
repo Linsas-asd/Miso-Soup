@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0.0",
+  "contentHashAlgorithm": "SHA-256",
+  "commandPolicy": {
+    "requiredFields": ["commandId", "gameId", "actorId", "expectedVersion", "createdAt"],
+    "idempotencyScope": "gameId + actorId + commandId",
+    "stateVersion": "monotonic integer incremented for every accepted state mutation"
+  },
+  "answerVocabulary": ["YES", "NO", "PARTIAL", "IRRELEVANT", "REPHRASE"],
+  "playerVisibleAnswerVocabulary": ["YES", "NO", "PARTIAL", "IRRELEVANT"],
+  "statusEnum": ["DRAFT", "SUBMITTED", "AUTO_CHECKING", "AI_REVIEW", "HUMAN_REVIEW", "PLAYTEST", "APPROVED", "PUBLISHED", "REVISION_REQUIRED", "REJECTED", "DEPRECATED"],
+  "gameStatusEnum": ["LOBBY", "READY_CHECK", "PLAYING", "ANSWER_REVIEW", "REVEAL", "REVIEW", "CANCELLED"]
+}

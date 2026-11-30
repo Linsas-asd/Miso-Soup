@@ -1,0 +1,63 @@
+{
+  "name": "turtle-soup-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/desktop/main.mjs",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "dev:api": "node services/local-api/src/server.ts",
+    "dev:web": "vite --config apps/web/vite.config.ts",
+    "build": "vite build --config apps/web/vite.config.ts",
+    "build:desktop": "npm run build && esbuild apps/desktop/main.ts --bundle --platform=node --format=esm --target=node24 --external:electron --outfile=dist/desktop/main.mjs",
+    "start:desktop": "electron dist/desktop/main.mjs",
+    "dist:win": "npm run build:desktop && electron-builder --win portable --x64",
+    "core:demo": "node packages/domain/src/demo.ts",
+    "core:test": "node --test packages/domain/test/*.test.ts",
+    "api:test": "node --test services/local-api/test/*.test.ts",
+    "test": "npm run core:test && npm run api:test",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
+  },
+  "build": {
+    "appId": "com.mitang.turtle-soup",
+    "productName": "谜汤",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/desktop/**/*",
+      "dist/web/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "谜汤-${version}-portable.${ext}"
+    }
+  }
+}
