@@ -1,8 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { appendFile, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 import { createLocalApi, type LocalApi } from "../../services/local-api/src/server.ts";
 import { FileCommandRepository, FileGameRepository } from "../../services/local-api/src/persistence.ts";
 
@@ -39,16 +41,16 @@ function log(level: "info" | "warn" | "error", event: string, details: Record<st
 }
 
 function ttsScript(extra: string): string {
-  return `Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; ${extra}`;
+  return `Add-Type -AssemblyName System.Speech; [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; ${extra}`;
 }
 
-async function runPowerShell(script: string, text?: string): Promise<string> {
+async function runPowerShell(script: string, text?: string, wavePath?: string): Promise<string> {
   const encoded = Buffer.from(script, "utf16le").toString("base64");
   return new Promise<string>((resolve, reject) => {
     const child = spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, MITANG_TTS_TEXT: text ?? "" },
+      env: { ...process.env, MITANG_TTS_TEXT: text ?? "", MITANG_TTS_WAV: wavePath ?? "" },
     });
     speechProcess = child;
     let stdout = "";
@@ -119,12 +121,52 @@ function registerIpc(): void {
   ipcMain.handle("tts:speak", async (_event, text: unknown, options: unknown) => {
     if (typeof text !== "string" || !text.trim() || text.length > 5000 || typeof options !== "object" || options === null) throw new Error("语音参数无效");
     const value = options as { rate?: unknown; volume?: unknown; voice?: unknown };
-    const rate = Math.max(-10, Math.min(10, Math.round(((Number(value.rate) || 1) - 1) * 6)));
-    const volume = Math.max(0, Math.min(100, Math.round((Number(value.volume) || 0.85) * 100)));
-    const voice = typeof value.voice === "string" ? value.voice.replace(/['";$]/g, "").slice(0, 120) : "";
+    const requestedRate = Number(value.rate);
+    const requestedVolume = Number(value.volume);
+    const rate = Math.max(-10, Math.min(10, Math.round(((Number.isFinite(requestedRate) ? requestedRate : 1) - 1) * 6)));
+    const volume = Math.max(0, Math.min(100, Math.round((Number.isFinite(requestedVolume) ? requestedVolume : 0.85) * 100)));
+    const voice = typeof value.voice === "string" ? value.voice.replace(/['";$`\\]/g, "").slice(0, 120) : "";
     const voiceScript = voice ? `try { $s.SelectVoice('${voice}') } catch {}` : `try { $s.SelectVoice(($s.GetInstalledVoices() | Where-Object { $_.VoiceInfo.Culture.Name -like 'zh*' } | Select-Object -First 1).VoiceInfo.Name) } catch {}`;
+    const directory = await mkdtemp(join(tmpdir(), "mitang-tts-"));
+    const wavePath = join(directory, `${randomUUID()}.wav`);
     speechProcess?.kill();
-    await runPowerShell(ttsScript(`$s.Rate = ${rate}; $s.Volume = ${volume}; ${voiceScript}; $s.Speak($env:MITANG_TTS_TEXT); $s.Dispose()`), text);
+    try {
+      const progressScript = `$handler = [System.EventHandler[System.Speech.Synthesis.SpeakProgressEventArgs]] { param($sender,$e) $payload = @{ type='boundary'; charIndex=[int]$e.CharacterPosition; charLength=[int]$e.CharacterCount; audioMs=[long]$e.AudioPosition.TotalMilliseconds; text=[string]$e.Text; state=[string]$e.State }; [Console]::Out.WriteLine(($payload | ConvertTo-Json -Compress)) }; $s.Add_SpeakProgress($handler); $s.SetOutputToWaveFile($env:MITANG_TTS_WAV); $s.Speak($env:MITANG_TTS_TEXT);`;
+      const output = await runPowerShell(ttsScript(`$ErrorActionPreference = 'Stop'; $s.Rate = ${rate}; $s.Volume = ${volume}; ${voiceScript}; ${progressScript}`), text, wavePath);
+      const wave = await readFile(wavePath);
+      if (wave.length < 44 || wave.toString("ascii", 0, 4) !== "RIFF") throw new Error("系统语音未生成有效音频");
+      let byteRate = 0;
+      let dataSize = 0;
+      let chunkOffset = 12;
+      while (chunkOffset + 8 <= wave.length) {
+        const chunkId = wave.toString("ascii", chunkOffset, chunkOffset + 4);
+        const chunkSize = wave.readUInt32LE(chunkOffset + 4);
+        if (chunkId === "fmt " && chunkOffset + 24 <= wave.length) byteRate = wave.readUInt32LE(chunkOffset + 16);
+        if (chunkId === "data") dataSize = chunkSize;
+        chunkOffset += 8 + chunkSize + (chunkSize % 2);
+      }
+      if (byteRate <= 0 || dataSize <= 0) throw new Error("系统语音音频头无效");
+      const timeline = output.split(/\r?\n/).flatMap((line) => {
+        try {
+          const point = JSON.parse(line) as { charIndex?: unknown; charLength?: unknown; audioMs?: unknown; text?: unknown; state?: unknown };
+          const charIndex = Number(point.charIndex);
+          const textLength = typeof point.text === "string" ? point.text.length : 0;
+          const charLength = Number(point.charLength) || textLength || 1;
+          const audioMs = Number(point.audioMs);
+          if (!Number.isInteger(charIndex) || charIndex < 0 || charIndex >= text.length || !Number.isFinite(audioMs) || audioMs < 0) return [];
+          return [{ charIndex, charLength: Math.min(charLength, text.length - charIndex), audioMs, ...(typeof point.text === "string" ? { text: point.text } : {}) }];
+        } catch { return []; }
+      }).sort((left, right) => left.audioMs - right.audioMs || left.charIndex - right.charIndex);
+      const granularity = output.includes('"state":"Sentence"') ? "sentence" : timeline.length > 0 ? "word" : "segment";
+      return {
+        audioDataUrl: `data:audio/wav;base64,${wave.toString("base64")}`,
+        durationMs: byteRate > 0 ? Math.round(dataSize / byteRate * 1000) : 0,
+        granularity,
+        timeline,
+      };
+    } finally {
+      await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    }
   });
   ipcMain.handle("tts:cancel", async () => { speechProcess?.kill(); speechProcess = undefined; });
   ipcMain.handle("tts:voices", async () => {
@@ -195,7 +237,7 @@ async function createWindow(): Promise<void> {
     width: 1440, height: 920, minWidth: 1080, minHeight: 700, show: false,
     backgroundColor: "#0b0e14", autoHideMenuBar: true, title: "谜汤 · 海龟汤推理",
     icon: join(app.getAppPath(), "dist", "web", "assets", "icon.png"),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, devTools: false, preload: join(app.getAppPath(), "dist", "desktop", "preload.cjs") },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, autoplayPolicy: "no-user-gesture-required", devTools: false, preload: join(app.getAppPath(), "dist", "desktop", "preload.cjs") },
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event) => event.preventDefault());

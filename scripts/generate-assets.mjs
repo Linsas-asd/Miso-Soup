@@ -82,5 +82,5 @@ const icoHeader = Buffer.alloc(22);
 icoHeader.writeUInt16LE(1, 2); icoHeader.writeUInt16LE(1, 4); icoHeader[6] = 0; icoHeader[7] = 256;
 icoHeader.writeUInt16LE(1, 10); icoHeader.writeUInt16LE(32, 12); icoHeader.writeUInt32LE(icon.length, 14); icoHeader.writeUInt32LE(22, 18);
 await writeFile(new URL("assets/icon.ico", root), Buffer.concat([icoHeader, icon]));
-await writeFile(new URL("assets/LICENSE.txt", root), "谜汤 V0.2 内置音频与图标由项目脚本 scripts/generate-assets.mjs 原创合成，可随本软件自由使用；未使用第三方采样。\n");
+await writeFile(new URL("assets/LICENSE.txt", root), "谜汤内置音频与图标由项目脚本 scripts/generate-assets.mjs 原创合成，可随本软件自由使用；未使用第三方采样。\nstudy-panorama.png 为项目通过图像生成工具创作的暗色书房背景，并已裁切为项目自有构建资源，未包含第三方图片或商标。\n");
 console.log("Generated offline WAV audio, PNG/ICO icon and license.");

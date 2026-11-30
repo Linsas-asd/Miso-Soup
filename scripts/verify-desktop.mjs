@@ -6,14 +6,16 @@ import { join, resolve } from "node:path";
 
 const artifact = resolve(process.argv[2] ?? "");
 const degradedAudio = process.argv.includes("--degraded-audio");
+const speechFailure = process.argv.includes("--speech-failure");
 const expectedVersion = JSON.parse(await readFile(resolve("package.json"), "utf8")).version;
 const outputDirectory = resolve("release/verification");
 const debuggingPortBase = 9337;
 let debuggingPort = debuggingPortBase;
-if (!artifact || !/\.exe$/i.test(artifact)) throw new Error("Usage: node scripts/verify-desktop.mjs <portable.exe> [--degraded-audio]");
+if (!artifact || !/\.exe$/i.test(artifact)) throw new Error("Usage: node scripts/verify-desktop.mjs <portable.exe> [--degraded-audio] [--speech-failure]");
 await mkdir(outputDirectory, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "mitang-packaged-"));
-const evidence = { artifact, degradedAudio, startedAt: new Date().toISOString(), checks: [], exceptions: [], remoteRequests: [], blockedAudioRequests: 0, apiResponses: [] };
+const reportName = speechFailure ? "desktop-speech-failure" : degradedAudio ? "desktop-degraded-audio" : "desktop-offline";
+const evidence = { artifact, degradedAudio, speechFailure, startedAt: new Date().toISOString(), checks: [], exceptions: [], console: [], remoteRequests: [], blockedAudioRequests: 0, apiResponses: [] };
 let child;
 let cdp;
 let log = "";
@@ -23,9 +25,9 @@ function check(name, condition, details) {
   evidence.checks.push({ name, passed: true, ...(details !== undefined ? { details } : {}) });
 }
 
-async function launch() {
+async function launch(expectedScreen = ".main-menu") {
   debuggingPort = debuggingPortBase + (evidence.runs?.length ?? 0) * 2;
-  child = spawn(artifact, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" } });
+  child = spawn(artifact, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1", ...(speechFailure ? { PATH: join(profile, "missing-bin") } : {}) } });
   child.stdout.on("data", (chunk) => { log += chunk.toString(); });
   child.stderr.on("data", (chunk) => { log += chunk.toString(); });
   let targets;
@@ -49,7 +51,7 @@ async function launch() {
   await cdp.send("Accessibility.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
   await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
-  await waitFor(() => evaluate(() => document.querySelector(".main-menu") !== null), 30_000);
+  await waitFor(() => evaluate((selector) => document.querySelector(selector) !== null, expectedScreen), 30_000, `packaged screen ${expectedScreen}`);
   const url = await evaluate(() => location.origin);
   evidence.runs ??= [];
   evidence.runs.push({ url });
@@ -80,6 +82,7 @@ async function connect(url) {
       return;
     }
     if (message.method === "Runtime.exceptionThrown") evidence.exceptions.push(message.params.exceptionDetails);
+    if (message.method === "Runtime.consoleAPICalled") evidence.console.push({ type: message.params.type, text: message.params.args.map((arg) => arg.value ?? arg.description ?? "").join(" ") });
     if (message.method === "Network.responseReceived" && message.params.response.url.includes("/api/")) evidence.apiResponses.push({ url: message.params.response.url, status: message.params.response.status });
     if (message.method === "Network.loadingFailed" && message.params.requestId) evidence.apiResponses.push({ requestId: message.params.requestId, error: message.params.errorText, canceled: message.params.canceled });
     if (message.method === "Fetch.requestPaused") {
@@ -110,7 +113,7 @@ async function connect(url) {
 }
 
 async function evaluate(fn, ...args) {
-  const result = await cdp.send("Runtime.evaluate", { expression: `(${fn.toString()})(${args.map((value) => JSON.stringify(value)).join(",")})`, awaitPromise: true, returnByValue: true });
+  const result = await cdp.send("Runtime.evaluate", { expression: `(${fn.toString()})(${args.map((value) => JSON.stringify(value) ?? "undefined").join(",")})`, awaitPromise: true, returnByValue: true });
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
   return result.result.value;
 }
@@ -134,22 +137,21 @@ async function rect(selector, text) {
   }, selector, text);
 }
 
-async function drawerLayout() {
-  return evaluate(() => {
-    const panel = document.querySelector(".side-panel");
-    const children = [...panel.children].filter((element) => element.getClientRects().length > 0 && element.getBoundingClientRect().height > 0);
-    return {
-      display: getComputedStyle(panel).display,
-      noOverlap: children.slice(1).every((child, index) => child.getBoundingClientRect().top >= children[index].getBoundingClientRect().bottom - 1),
-      noClippedClues: document.querySelector(".clue-book").scrollHeight <= document.querySelector(".clue-book").clientHeight + 1,
-      noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth,
-    };
-  });
-}
-
 async function click(selector, text) {
-  const point = await waitFor(async () => await rect(selector, text), 10_000, `${selector} ${text ?? ""}`);
-  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+  let point;
+  let stable = false;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    point = await waitFor(async () => await rect(selector, text), 10_000, `${selector} ${text ?? ""}`);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    stable = await evaluate((selector, text, x, y) => {
+      const candidate = [...document.querySelectorAll(selector)].find((element) => element.getBoundingClientRect().width > 0 && (!text || element.textContent?.includes(text)));
+      const bounds = candidate?.getBoundingClientRect();
+      const hit = document.elementFromPoint(x, y);
+      return Boolean(bounds && hit && candidate?.contains(hit) && Math.abs(bounds.x + bounds.width / 2 - x) < 2 && Math.abs(bounds.y + bounds.height / 2 - y) < 2);
+    }, selector, text, point.x, point.y);
+    if (stable) break;
+  }
+  if (!stable) throw new Error(`Click target moved or is obscured: ${selector} ${text ?? ""}`);
   await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point, button: "left", clickCount: 1 });
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
 }
@@ -169,25 +171,149 @@ async function fill(selector, value, composed = false) {
 
 async function text(selector) { return evaluate((selector) => [...document.querySelectorAll(selector)].at(-1)?.textContent?.trim() ?? "", selector); }
 
-async function ask(question, expected, formalCount, useEnter = false, composed = false) {
-  const beforeComposition = composed ? await text(".conversation .section-title span") : "";
+async function gameState() {
+  return evaluate(async () => {
+    const gameId = window.mitangDesktop?.getClientState()["turtle-soup-game"];
+    if (!gameId) return null;
+    const response = await fetch(`/api/games/${encodeURIComponent(gameId)}`);
+    const body = await response.json();
+    return response.ok ? body.data.state : null;
+  });
+}
+
+async function formalCount() {
+  const state = await gameState();
+  return state ? state.answers.filter((answer) => answer.formal).length : 0;
+}
+
+async function readingState() {
+  return evaluate(() => {
+    const page = document.querySelector(".reading-page");
+    return page ? {
+      progress: Number(page.getAttribute("data-progress")),
+      length: page.querySelector(".reading-copy")?.textContent?.length ?? 0,
+      granularity: page.getAttribute("data-sync-granularity"),
+      speaking: page.getAttribute("data-speaking") === "true",
+      paused: page.getAttribute("data-paused") === "true",
+      fontSize: Number.parseFloat(getComputedStyle(page.querySelector(".reading-copy")).fontSize),
+      degraded: page.querySelector(".reading-degraded")?.textContent?.trim() ?? "",
+      box: page.querySelector(".reading-copy") ? { width: page.querySelector(".reading-copy").getBoundingClientRect().width, height: page.querySelector(".reading-copy").getBoundingClientRect().height } : null,
+    } : null;
+  });
+}
+
+async function installSpeechAudioProbe() {
+  await evaluate(() => {
+    if (window.__mitangSpeechAudioProbe) return;
+    const probe = { instances: [] };
+    let mediaSequence = 0;
+    let eventSequence = 0;
+    window.__mitangSpeechAudioProbe = probe;
+    const snapshot = (audio, type) => ({
+      sequence: ++eventSequence,
+      mediaId: audio.__mitangSpeechMediaId,
+      type,
+      currentTime: audio.currentTime,
+      duration: Number.isFinite(audio.duration) ? audio.duration : null,
+      paused: audio.paused,
+      ended: audio.ended,
+      readyState: audio.readyState,
+      error: audio.error ? { code: audio.error.code, message: audio.error.message } : null,
+    });
+    const observe = (audio) => {
+      if (!audio.src?.startsWith("data:audio/wav")) return;
+      if (!audio.__mitangSpeechMediaId) {
+        audio.__mitangSpeechMediaId = ++mediaSequence;
+        const record = { id: audio.__mitangSpeechMediaId, audio, events: [] };
+        audio.__mitangSpeechAudioRecord = record;
+        probe.instances.push(record);
+        record.events.push(snapshot(audio, "created"));
+      }
+      const record = audio.__mitangSpeechAudioRecord;
+      if (record.observed) return;
+      record.observed = true;
+      for (const type of ["playing", "pause", "ended", "error", "emptied"]) {
+        audio.addEventListener(type, () => record.events.push(snapshot(audio, type)));
+      }
+    };
+    const originalPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (...args) {
+      observe(this);
+      const record = this.__mitangSpeechAudioRecord;
+      record?.events.push(snapshot(this, "play-called"));
+      return originalPlay.apply(this, args).then(
+        (result) => { record?.events.push(snapshot(this, "play-resolved")); return result; },
+        (error) => { record?.events.push(snapshot(this, "play-rejected")); throw error; }
+      );
+    };
+    const originalPause = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause = function (...args) {
+      observe(this);
+      const record = this.__mitangSpeechAudioRecord;
+      record?.events.push(snapshot(this, "pause-called"));
+      return originalPause.apply(this, args);
+    };
+  });
+}
+
+async function speechAudioEvents() {
+  return evaluate(() => window.__mitangSpeechAudioProbe?.instances.flatMap((record) => record.events) ?? []);
+}
+
+async function waitForSpeechEvent(type, mediaId, afterSequence = 0) {
+  return waitFor(() => evaluate((type, mediaId, afterSequence) => {
+    return window.__mitangSpeechAudioProbe?.instances
+      .flatMap((record) => record.events)
+      .find((event) => event.type === type && event.sequence > afterSequence && (!mediaId || event.mediaId === mediaId)) ?? null;
+  }, type, mediaId, afterSequence), 10_000, `speech audio ${type} event`);
+}
+
+async function speechAudioTime() {
+  return evaluate(() => {
+    const record = window.__mitangSpeechAudioProbe?.instances.at(-1);
+    return record?.audio.currentTime ?? null;
+  });
+}
+
+async function drawerLayout() {
+  return evaluate(() => {
+    const panel = document.querySelector(".side-panel");
+    const children = [...panel.children].filter((element) => element.getClientRects().length > 0 && element.getBoundingClientRect().height > 0);
+    const clues = document.querySelector(".clue-book");
+    return {
+      display: getComputedStyle(panel).display,
+      noOverlap: children.slice(1).every((child, index) => child.getBoundingClientRect().top >= children[index].getBoundingClientRect().bottom - 1),
+      clueScrolling: !clues || getComputedStyle(clues).overflowY === "auto" || clues.scrollHeight <= clues.clientHeight + 1,
+      noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+}
+
+async function closeSpeech() {
+  if (await rect(".speech-bar button", "关闭")) {
+    await click(".speech-bar button", "关闭");
+    await waitFor(() => evaluate(() => document.querySelector(".speech-bar") === null), 5_000, "narration stopped");
+  }
+}
+
+async function ask(question, expected, expectedCount, useEnter = false, composed = false) {
+  const beforeComposition = composed ? await formalCount() : 0;
   await fill(".question-form input", question, composed);
-  if (composed) check("IME composition does not submit the question early", (await text(".conversation .section-title span")) === beforeComposition);
+  await waitFor(() => evaluate(() => {
+    const button = document.querySelector(".question-form .primary");
+    return Boolean(button && !button.disabled);
+  }), 5_000, "question submit button ready after composition");
+  if (composed) check("IME composition does not submit the question early", (await formalCount()) === beforeComposition);
   if (useEnter) {
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r", isComposing: false });
     await cdp.send("Input.dispatchKeyEvent", { type: "char", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r", isComposing: false });
   } else await click(".question-form .primary");
   if (useEnter) await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, isComposing: false });
-  await waitFor(async () => (await text(".latest-answer .answer-content > strong")) === expected, 10_000, `answer ${expected}`);
-  await waitFor(async () => (await text(".speech-bar p")) === expected, 5_000, `subtitle ${expected}`).catch(() => {
-    if (!degradedAudio) throw new Error(`Missing matching narration subtitle for ${expected}`);
-  });
-  await waitFor(async () => (await text(".conversation .section-title span")) === `${formalCount} 次正式提问`, 10_000, "formal question count");
-  check(`formal answer ${expected}`, true, { question, subtitleMatches: await text(".speech-bar p") === expected, enteredWithKeyboard: useEnter });
-  if (await rect(".speech-bar button", "关闭")) {
-    await click(".speech-bar button", "关闭");
-    await waitFor(() => evaluate(() => document.querySelector(".speech-bar") === null), 5_000, "narration stopped");
-  }
+  await waitFor(async () => (await text(".latest-answer .verdict-block > strong")) === expected, 10_000, `answer ${expected}`);
+  await waitFor(async () => (await text(".speech-bar p")) === `${question}。${expected}`, 5_000, `question and verdict subtitle ${expected}`);
+  await waitFor(async () => (await formalCount()) === expectedCount, 10_000, "formal question count");
+  check(`formal answer ${expected}`, true, { question, subtitleMatches: true, enteredWithKeyboard: useEnter });
+  await closeSpeech();
 }
 
 async function crashApp() {
@@ -217,6 +343,11 @@ try {
   const firstOrigin = await launch();
   check("packaged executable launched", true);
   check("local API uses a dynamic loopback origin", /^http:\/\/127\.0\.0\.1:\d+$/.test(firstOrigin), firstOrigin);
+
+  if (speechFailure) {
+    check("speech backend failure is reproducible", await evaluate(async () => { try { await window.mitangDesktop.speak("probe", { rate: 1, volume: 1, voice: "" }); return false; } catch { return true; } }));
+  }
+
   const ax = await cdp.send("Accessibility.getFullAXTree");
   const menuNames = ax.nodes.filter((node) => node.role?.value === "button").map((node) => node.name?.value).filter(Boolean);
   check("main menu is accessible", menuNames.some((name) => name.includes("开始推理")) && menuNames.includes("新手教学"), menuNames);
@@ -265,39 +396,146 @@ try {
   })));
   if (degradedAudio) check("offline audio requests fail in degraded mode", assets.every((asset) => !asset.ok), assets);
   else check("packaged offline audio assets", assets.every((asset) => asset.ok && asset.bytes > 1000), assets);
+  const panorama = await evaluate(async () => { const response = await fetch("/assets/study-panorama.png"); return { ok: response.ok, bytes: response.ok ? (await response.arrayBuffer()).byteLength : 0 }; });
+  check("packaged study panorama asset", panorama.ok && panorama.bytes > 100_000, panorama);
 
+  await installSpeechAudioProbe();
   await click("button", "新手教学");
-  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), 15_000, "tutorial game");
-  check("solo is unlimited", (await text(".turn-line"))?.includes("单人模式 · 不限时"));
-  const surface = await text(".surface-card p");
-  if (!degradedAudio) {
-    const openingSubtitleObserved = await waitFor(async () => (await text(".speech-bar p")) === surface, 10_000, "opening narration subtitle").then(() => true).catch(() => false);
-    check("opening surface narration subtitle", openingSubtitleObserved, { speechMayAlreadyHaveEnded: !openingSubtitleObserved });
+  await waitFor(() => evaluate(() => document.querySelector(".reading-page") !== null), 15_000, "independent reading page");
+  check("new game opens on the independent reading page", await evaluate(() => !document.querySelector(".game-layout") && document.querySelector(".archive-context")?.textContent?.includes("主持人开场")));
+  const initialReading = await readingState();
+  check("reading page exposes a stable full-length text box", initialReading.length >= 50 && initialReading.progress >= 0, initialReading);
+
+  await click(".topbar .ghost", "设置");
+  const fontSlider = await evaluate(() => {
+    const label = [...document.querySelectorAll(".range-line")].find((item) => item.textContent?.includes("字号"));
+    const input = label?.querySelector("input");
+    if (!input) return null;
+    const bounds = input.getBoundingClientRect();
+    return { x: bounds.x + bounds.width * 0.75, y: bounds.y + bounds.height / 2 };
+  });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...fontSlider, button: "left", clickCount: 1 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...fontSlider, button: "left", clickCount: 1 });
+  await waitFor(async () => {
+    const raw = await evaluate(() => window.mitangDesktop.getClientState()["mitang-audio-settings"]);
+    return raw ? JSON.parse(raw).fontSize === 20 : false;
+  }, 5_000, "larger V2 font setting written");
+  const enlargedReading = await readingState();
+  check("V2 reading text honors the font-size setting", enlargedReading.fontSize > initialReading.fontSize * 1.15, { initial: initialReading.fontSize, enlarged: enlargedReading.fontSize });
+  await click(".modal-title button[aria-label='关闭']");
+  await click(".topbar .ghost", "设置");
+  const resetFontSlider = await evaluate(() => {
+    const label = [...document.querySelectorAll(".range-line")].find((item) => item.textContent?.includes("字号"));
+    const input = label?.querySelector("input");
+    if (!input) return null;
+    const bounds = input.getBoundingClientRect();
+    return { x: bounds.x + bounds.width * 0.25, y: bounds.y + bounds.height / 2 };
+  });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", ...resetFontSlider, button: "left", clickCount: 1 });
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...resetFontSlider, button: "left", clickCount: 1 });
+  await waitFor(async () => {
+    const raw = await evaluate(() => window.mitangDesktop.getClientState()["mitang-audio-settings"]);
+    return raw ? JSON.parse(raw).fontSize === 16 : false;
+  }, 5_000, "default V2 font setting restored");
+  await click(".modal-title button[aria-label='关闭']");
+  check("V2 font size returns to its original scale", Math.abs((await readingState()).fontSize - initialReading.fontSize) < 0.5);
+
+  if (speechFailure) {
+    await waitFor(async () => (await readingState())?.degraded.includes("系统语音不可用"), 15_000, "speech failure degradation");
+    const failedReading = await readingState();
+    check("speech failure reveals the complete surface without blocking entry", failedReading.progress === failedReading.length && failedReading.granularity === "segment", failedReading);
+  } else {
+    await waitFor(async () => (await readingState())?.granularity === "word", 20_000, "real Windows word timeline");
+    await waitFor(async () => { const state = await readingState(); return state.progress > 0 && state.progress < state.length; }, 15_000, "timeline-driven subtitle progress");
+    const openingAudio = await waitForSpeechEvent("playing");
+    const activeReading = await readingState();
+    check("opening subtitles use real Windows word boundaries", activeReading.granularity === "word", activeReading);
+    check("packaged narration plays a synthesized WAV timeline", openingAudio.duration > 5 && openingAudio.currentTime >= 0, openingAudio);
+    check("subtitle box keeps a stable size during playback", Math.abs(activeReading.box.width - initialReading.box.width) < 1 && Math.abs(activeReading.box.height - initialReading.box.height) < 1, { initial: initialReading.box, active: activeReading.box });
+
+    await click(".reading-button", "暂停");
+    const pausedAudio = await waitForSpeechEvent("pause", openingAudio.mediaId, openingAudio.sequence);
+    await waitFor(async () => (await readingState())?.paused === true, 5_000, "narration paused");
+    const pausedAt = (await readingState()).progress;
+    const pausedAudioTime = await speechAudioTime();
+    await new Promise((resolveDelay) => setTimeout(resolveDelay, 700));
+    const frozenAudioTime = await speechAudioTime();
+    check("pause freezes subtitles and the real audio timeline", (await readingState()).progress === pausedAt && Math.abs(frozenAudioTime - pausedAudioTime) < 0.12, { pausedAt, after: (await readingState()).progress, pausedAudioTime, frozenAudioTime, event: pausedAudio });
+    await click(".reading-button", "继续");
+    const resumedAudio = await waitForSpeechEvent("playing", openingAudio.mediaId, pausedAudio.sequence);
+    await waitFor(async () => { const state = await readingState(); return !state.paused && state.progress > pausedAt; }, 8_000, "narration resumed");
+    check("resume continues from the actual audio position", Math.abs(resumedAudio.currentTime - pausedAudioTime) < 1, { pausedAt, pausedAudioTime, resumedAudioTime: resumedAudio.currentTime, event: resumedAudio });
+
+    await click(".reading-button", "查看全文");
+    await waitFor(async () => { const state = await readingState(); return state.progress === state.length; }, 5_000, "full surface shown");
+    check("full text can be revealed during narration", true);
+    await click(".reading-button", "收起全文");
+    await click(".reading-button", "重听");
+    await waitFor(async () => { const state = await readingState(); return state.progress < pausedAt; }, 8_000, "replay from the beginning");
+    const replayAudio = await waitForSpeechEvent("playing", undefined, resumedAudio.sequence);
+    check("replay starts a new audio clip from the beginning", replayAudio.mediaId !== openingAudio.mediaId && replayAudio.currentTime < 1, { progress: (await readingState()).progress, event: replayAudio });
+
+    await click(".reading-button", "静音");
+    const mutedAudio = await waitForSpeechEvent("pause", replayAudio.mediaId, replayAudio.sequence);
+    await waitFor(async () => (await readingState())?.degraded.includes("旁白已静音"), 5_000, "mute degradation");
+    const mutedReading = await readingState();
+    check("mute pauses the real audio and reveals the complete surface", mutedReading.progress === mutedReading.length && mutedAudio.currentTime > 0 && mutedAudio.currentTime < mutedAudio.duration - 0.5, { reading: mutedReading, event: mutedAudio });
+    await click(".reading-button", "取消静音");
+    await waitFor(async () => (await readingState())?.speaking === true, 10_000, "unmuted narration restarted");
+    const unmutedAudio = await waitForSpeechEvent("playing", undefined, mutedAudio.sequence);
+    check("unmute starts a fresh playable speech clip", unmutedAudio.mediaId !== replayAudio.mediaId && unmutedAudio.currentTime < 1, unmutedAudio);
+    await waitFor(async () => { const state = await readingState(); return state.progress > 0 && state.progress < state.length; }, 8_000, "visible subtitle after unmute");
+    evidence.speechAudio = await speechAudioEvents();
   }
-  if (await rect(".speech-bar button", "关闭")) {
-    await click(".speech-bar button", "关闭");
-    await waitFor(() => evaluate(() => document.querySelector(".speech-bar") === null), 5_000, "opening narration stopped");
-  }
+
+  const readingScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(join(outputDirectory, `${reportName}-reading.png`), Buffer.from(readingScreenshot.data, "base64"));
+  evidence.readingScreenshot = join(outputDirectory, `${reportName}-reading.png`);
+  await click(".reading-enter");
+  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), 10_000, "reasoning room");
+  check("skip enters the reasoning room without another question", (await formalCount()) === 0);
 
   const desktopLayout = await evaluate(() => {
-    const topbar = document.querySelector(".topbar").getBoundingClientRect();
-    const rail = document.querySelector(".side-rail").getBoundingClientRect();
-    const panel = document.querySelector(".side-panel").getBoundingClientRect();
-    const main = document.querySelector(".game-main");
-    return { topbarHeight: topbar.height, railWidth: rail.width, panelWidth: panel.width, noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth, mainScrollable: main.scrollHeight >= main.clientHeight };
+    const grid = document.querySelector(".room-grid");
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").map(Number.parseFloat);
+    const boxes = [".surface-paper", ".reasoning-core", ".side-panel"].map((selector) => document.querySelector(selector).getBoundingClientRect());
+    const surface = document.querySelector(".surface-scroll");
+    return {
+      columnCount: columns.length,
+      columnWidths: columns,
+      noOverlap: boxes[0].right <= boxes[1].left + 1 && boxes[1].right <= boxes[2].left + 1,
+      noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth,
+      surfaceScrollsIndependently: getComputedStyle(surface).overflowY === "auto",
+      studyBackground: getComputedStyle(document.querySelector(".app")).backgroundImage.includes("study-panorama.png"),
+      surfaceSource: document.querySelector(".surface-source")?.textContent?.trim() ?? "",
+      topbarHeight: document.querySelector(".topbar").getBoundingClientRect().height,
+    };
   });
-  check("1440 desktop three-column layout", desktopLayout.topbarHeight === 72 && desktopLayout.railWidth === 76 && desktopLayout.panelWidth === 296 && desktopLayout.noHorizontalOverflow, desktopLayout);
-  check("central reasoning stage scrolls independently", desktopLayout.mainScrollable);
+  check("1440 desktop uses the V2 three-column study room", desktopLayout.columnCount === 3 && desktopLayout.noOverlap && desktopLayout.noHorizontalOverflow && desktopLayout.studyBackground && desktopLayout.surfaceScrollsIndependently && desktopLayout.topbarHeight === 72, desktopLayout);
+  check("V2 columns follow the 28/44/28 proportion", Math.abs(desktopLayout.columnWidths[0] / desktopLayout.columnWidths[1] - 28 / 44) < 0.08 && Math.abs(desktopLayout.columnWidths[2] / desktopLayout.columnWidths[1] - 28 / 44) < 0.08, desktopLayout.columnWidths);
+  check("surface panel shows the public puzzle source", desktopLayout.surfaceSource.includes("·") && desktopLayout.surfaceSource.length >= 4, desktopLayout.surfaceSource);
   const gameScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  await writeFile(join(outputDirectory, "desktop-game.png"), Buffer.from(gameScreenshot.data, "base64"));
-  evidence.gameScreenshot = join(outputDirectory, "desktop-game.png");
+  await writeFile(join(outputDirectory, `${reportName}-game.png`), Buffer.from(gameScreenshot.data, "base64"));
+  evidence.gameScreenshot = join(outputDirectory, `${reportName}-game.png`);
+
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1920, height: 1080, deviceScaleFactor: 1.5, mobile: false });
+  const fullHdLayout = await evaluate(() => {
+    const columns = getComputedStyle(document.querySelector(".room-grid")).gridTemplateColumns.split(" ").map(Number.parseFloat);
+    const boxes = [".surface-paper", ".reasoning-core", ".side-panel"].map((selector) => document.querySelector(selector).getBoundingClientRect());
+    return { width: innerWidth, height: innerHeight, scale: devicePixelRatio, columns: columns.length, columnWidths: columns, noOverlap: boxes[0].right <= boxes[1].left + 1 && boxes[1].right <= boxes[2].left + 1, noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth };
+  });
+  check("1920x1080 high-DPI room preserves columns and proportions", fullHdLayout.width === 1920 && fullHdLayout.height === 1080 && fullHdLayout.scale === 1.5 && fullHdLayout.columns === 3 && fullHdLayout.noOverlap && fullHdLayout.noHorizontalOverflow && Math.abs(fullHdLayout.columnWidths[0] / fullHdLayout.columnWidths[1] - 28 / 44) < 0.08, fullHdLayout);
+  const fullHdScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(join(outputDirectory, `${reportName}-game-1920-high-dpi.png`), Buffer.from(fullHdScreenshot.data, "base64"));
+  evidence.fullHdScreenshot = join(outputDirectory, `${reportName}-game-1920-high-dpi.png`);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
 
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false });
-  const compactLayout = await evaluate(() => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio, noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth }));
-  check("1280x720 high-DPI layout has no horizontal overflow", compactLayout.width === 1280 && compactLayout.height === 720 && compactLayout.scale === 1.5 && compactLayout.noHorizontalOverflow, compactLayout);
+  const compactLayout = await evaluate(() => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio, noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth, columns: getComputedStyle(document.querySelector(".room-grid")).gridTemplateColumns.split(" ").length }));
+  check("1280x720 high-DPI layout remains three-column without overflow", compactLayout.width === 1280 && compactLayout.height === 720 && compactLayout.scale === 1.5 && compactLayout.noHorizontalOverflow && compactLayout.columns === 3, compactLayout);
   const highDpiScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  await writeFile(join(outputDirectory, "desktop-game-1280-high-dpi.png"), Buffer.from(highDpiScreenshot.data, "base64"));
-  evidence.highDpiScreenshot = join(outputDirectory, "desktop-game-1280-high-dpi.png");
+  await writeFile(join(outputDirectory, `${reportName}-game-1280-high-dpi.png`), Buffer.from(highDpiScreenshot.data, "base64"));
+  evidence.highDpiScreenshot = join(outputDirectory, `${reportName}-game-1280-high-dpi.png`);
 
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1080, height: 720, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => evaluate(() => getComputedStyle(document.querySelector(".clue-drawer-toggle")).display !== "none"), 5_000, "responsive clue trigger");
@@ -310,12 +548,12 @@ try {
   });
   check("1080x720 drawer is a focused modal", drawerClosed && drawerSemantics.dialog && drawerSemantics.modal && drawerSemantics.focusInside && (await evaluate(() => document.documentElement.scrollWidth <= innerWidth)), drawerSemantics);
   const mediumDrawerLayout = await drawerLayout();
-  check("1080x720 drawer sections do not overlap", mediumDrawerLayout.display === "flex" && mediumDrawerLayout.noOverlap && mediumDrawerLayout.noClippedClues && mediumDrawerLayout.noHorizontalOverflow, mediumDrawerLayout);
+  check("1080x720 drawer sections do not overlap", mediumDrawerLayout.display === "flex" && mediumDrawerLayout.noOverlap && mediumDrawerLayout.clueScrolling && mediumDrawerLayout.noHorizontalOverflow, mediumDrawerLayout);
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   check("drawer Tab focus stays contained", await evaluate(() => document.querySelector(".side-panel").contains(document.activeElement)));
   const narrowScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  await writeFile(join(outputDirectory, "desktop-game-1080.png"), Buffer.from(narrowScreenshot.data, "base64"));
+  await writeFile(join(outputDirectory, `${reportName}-game-1080.png`), Buffer.from(narrowScreenshot.data, "base64"));
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "drawer closed with Escape");
@@ -324,10 +562,10 @@ try {
   await click(".clue-drawer-toggle");
   await waitFor(() => evaluate(() => document.querySelector(".side-panel").classList.contains("open")), 5_000, "narrow clue drawer opened");
   const narrowDrawerLayout = await drawerLayout();
-  check("718x772 narrow drawer uses non-overlapping single-column sections", narrowDrawerLayout.display === "flex" && narrowDrawerLayout.noOverlap && narrowDrawerLayout.noClippedClues && narrowDrawerLayout.noHorizontalOverflow, narrowDrawerLayout);
+  check("718x772 narrow drawer uses non-overlapping scrolling sections", narrowDrawerLayout.display === "flex" && narrowDrawerLayout.noOverlap && narrowDrawerLayout.clueScrolling && narrowDrawerLayout.noHorizontalOverflow, narrowDrawerLayout);
   const narrowDrawerScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  await writeFile(join(outputDirectory, "desktop-clue-drawer-718.png"), Buffer.from(narrowDrawerScreenshot.data, "base64"));
-  evidence.narrowDrawerScreenshot = join(outputDirectory, "desktop-clue-drawer-718.png");
+  await writeFile(join(outputDirectory, `${reportName}-clue-drawer-718.png`), Buffer.from(narrowDrawerScreenshot.data, "base64"));
+  evidence.narrowDrawerScreenshot = join(outputDirectory, `${reportName}-clue-drawer-718.png`);
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "narrow drawer closed");
@@ -340,22 +578,33 @@ try {
     ["老人是来借钱的吗", "否"],
   ];
   for (const [index, [question, expected]] of questions.entries()) await ask(question, expected, index + 1, index === 1, index === 0);
+
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 718, height: 772, deviceScaleFactor: 1.5, mobile: false });
   await click(".clue-drawer-toggle");
   await waitFor(() => evaluate(() => document.querySelector(".side-panel").classList.contains("open")), 5_000, "populated narrow clue drawer opened");
   const populatedDrawerLayout = await drawerLayout();
-  check("718x772 populated clue drawer remains non-overlapping", populatedDrawerLayout.display === "flex" && populatedDrawerLayout.noOverlap && populatedDrawerLayout.noClippedClues && populatedDrawerLayout.noHorizontalOverflow, populatedDrawerLayout);
+  check("718x772 populated clue drawer remains non-overlapping", populatedDrawerLayout.display === "flex" && populatedDrawerLayout.noOverlap && populatedDrawerLayout.clueScrolling && populatedDrawerLayout.noHorizontalOverflow, populatedDrawerLayout);
   const populatedDrawerScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-  await writeFile(join(outputDirectory, "desktop-clue-drawer-718.png"), Buffer.from(populatedDrawerScreenshot.data, "base64"));
+  await writeFile(join(outputDirectory, `${reportName}-clue-drawer-718.png`), Buffer.from(populatedDrawerScreenshot.data, "base64"));
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "populated narrow drawer closed");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
+
+  await click(".study-tabs button", "提问记录");
+  await waitFor(() => evaluate(() => document.querySelectorAll(".answer-record").length === 4), 5_000, "question history tab");
+  check("history tab shows all four formal questions", (await evaluate(() => document.querySelectorAll(".answer-record").length)) === 4);
+  await click(".answer-record:last-child .record-foot button");
+  await waitFor(async () => (await text(".speech-bar p")) === "老人是来借钱的吗。否", 5_000, "history replay subtitle");
+  check("history replay does not add a question", (await formalCount()) === 4 && (await text(".speech-bar p")) === "老人是来借钱的吗。否");
+  await closeSpeech();
   await click(".topbar button[aria-label='重播旁白']");
-  await waitFor(async () => (await text(".speech-bar p")) === "否", 5_000, "narration replay from the beginning");
-  check("stopped narration button explicitly replays from the beginning", await evaluate(() => document.querySelector(".topbar button[aria-label='重播旁白']") !== null || document.querySelector(".topbar button[aria-label='暂停旁白']") !== null));
-  if (await rect(".speech-bar button", "关闭")) await click(".speech-bar button", "关闭");
+  await waitFor(async () => (await text(".speech-bar p")) === "老人是来借钱的吗。否", 5_000, "top-bar narration replay");
+  check("stopped narration button explicitly replays question and verdict", true);
+  await closeSpeech();
+  await click(".study-tabs button", "线索");
   check("categorized clue book", (await text(".clue-book"))?.includes("人物"));
+  await click(".study-secondary summary", "推理笔记");
   await fill("textarea[aria-label='推理笔记']", "老人看不清路牌；关灯与留凳都是善意。");
   await waitFor(async () => {
     const raw = await evaluate(() => window.mitangDesktop.getClientState()["mitang-notes"]);
@@ -363,16 +612,18 @@ try {
   }, 5_000, "reasoning notes written to disk");
   check("reasoning notes saved locally", (await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-notes"])["puz_tutorial_light"]))?.includes("善意"));
 
-  const beforeRewrite = await text(".conversation .section-title span");
+  const beforeRewrite = await formalCount();
   await fill(".question-form input", "老人为什么站在门口");
   await click(".question-form .primary");
   await waitFor(async () => (await text(".toast"))?.includes("请改成是非问题"), 10_000, "open question rewrite guidance");
-  check("open question is not a formal decision", (await text(".conversation .section-title span")) === beforeRewrite);
+  check("open question is not a formal decision", (await formalCount()) === beforeRewrite);
+  await closeSpeech();
 
   await crashApp();
   const crashExitCode = child?.exitCode;
-  const secondOrigin = await launch();
+  const secondOrigin = await launch(".game-layout");
   check("abnormal exit preserves confirmed game operations", true, { exitCode: crashExitCode });
+  check("save restores directly to the reasoning room", await evaluate(() => !document.querySelector(".reading-page") && document.querySelector(".game-layout") !== null));
   const diagnostics = await readFile(join(profile, "diagnostics.log"), "utf8").catch(() => "");
   check("sanitized diagnostics exist without questions, notes or credentials", diagnostics.length > 0 && !diagnostics.includes("老人夜间看不清吗") && !diagnostics.includes("善意") && !/password|token|secret/i.test(diagnostics), diagnostics.slice(-500));
   check("local API port is reallocated after restart", secondOrigin !== firstOrigin, { firstOrigin, secondOrigin });
@@ -380,22 +631,24 @@ try {
   await waitFor(() => evaluate(() => document.querySelector(".modal-title button[aria-label='关闭']") !== null), 5_000, "settings reopened after restart");
   check("audio setting survives packaged restart", (await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-audio-settings"]).narrationVolume)) === narrationVolume);
   await click(".modal-title button[aria-label='关闭']");
-  if (await rect("button", "继续上局")) await click("button", "继续上局");
-  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), 15_000, "restored game");
-  check("packaged save restores formal history", (await text(".conversation .section-title span")) === "4 次正式提问");
+  check("packaged save restores formal history", (await formalCount()) === 4);
+  await click(".study-tabs button", "提问记录");
+  check("restored history tab renders four records", (await evaluate(() => document.querySelectorAll(".answer-record").length)) === 4);
+  await click(".study-tabs button", "线索");
+  await click(".study-secondary summary", "推理笔记");
   check("packaged save restores notes", (await evaluate(() => document.querySelector("textarea[aria-label='推理笔记']")?.value))?.includes("善意"));
 
-  if (degradedAudio) {
-    await click(".action-panel .text-button", "放弃并查看真相");
+  if (degradedAudio || speechFailure) {
+    await click(".room-give-up");
     await click(".modal .danger", "揭晓真相");
-    await waitFor(() => evaluate(() => document.querySelector(".reveal-page") !== null), 15_000, "degraded audio reveal");
-    check("missing audio does not block game completion", (await text(".reveal-page"))?.includes("本局结束"));
+    await waitFor(() => evaluate(() => document.querySelector(".reveal-page") !== null), 15_000, "degraded mode reveal");
+    check("audio or speech failure does not block game completion", (await text(".reveal-page"))?.includes("本局结束"));
   } else {
-    await click(".action-panel .secondary", "请求提示");
+    await click(".room-actions .secondary", "获取提示");
     await click(".modal .primary", "使用 1 点提示");
     await waitFor(() => evaluate(() => document.querySelectorAll(".hint-card").length === 1), 10_000, "hint");
-    check("hint point deducted", (await text(".action-panel button:first-child small"))?.includes("2"));
-    await click(".action-panel .secondary", "提交汤底");
+    check("hint point deducted", (await text(".room-actions button:first-child small"))?.includes("2"));
+    await click(".room-actions .submit-reasoning");
     await fill("textarea[aria-label='完整汤底答案']", "老人夜间看不清路牌，店员善意帮助老人，关灯表示打烊并留凳照顾路人，第二天旧书是感谢。");
     await click(".modal .primary", "提交判定");
     await waitFor(() => evaluate(() => document.querySelector(".reveal-page") !== null), 20_000, "reveal settlement");
@@ -407,8 +660,8 @@ try {
     await waitFor(() => evaluate(() => document.querySelectorAll(".replay button").length === 4), 5_000, "expanded answer replay");
     check("answer replay present", (await evaluate(() => document.querySelectorAll(".replay button").length)) === 4);
     const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
-    await writeFile(join(outputDirectory, "desktop-reveal.png"), Buffer.from(screenshot.data, "base64"));
-    evidence.screenshot = join(outputDirectory, "desktop-reveal.png");
+    await writeFile(join(outputDirectory, `${reportName}-reveal.png`), Buffer.from(screenshot.data, "base64"));
+    evidence.screenshot = join(outputDirectory, `${reportName}-reveal.png`);
   }
 
   check("no uncaught renderer exceptions", evidence.exceptions.length === 0, evidence.exceptions.map((entry) => entry.exception?.description ?? entry.text));
@@ -419,6 +672,25 @@ try {
   evidence.passed = false;
   evidence.failure = error instanceof Error ? error.stack ?? error.message : String(error);
   if (cdp) {
+    if (!speechFailure && await evaluate(() => document.querySelector(".reading-page") !== null).catch(() => false)) {
+      evidence.speechProbe = await evaluate(async () => {
+        try {
+          const clip = await window.mitangDesktop.speak("系统语音诊断。", { rate: 1, volume: 0.75, voice: "" });
+          const audioProbe = await new Promise((resolveProbe) => {
+            const audio = new Audio(clip.audioDataUrl);
+            audio.volume = 0.75;
+            const timer = setTimeout(() => resolveProbe({ timeout: true, currentTime: audio.currentTime, readyState: audio.readyState }), 4000);
+            audio.addEventListener("loadedmetadata", () => {
+              audio.play().then(() => {
+                setTimeout(() => { clearTimeout(timer); const result = { played: true, currentTime: audio.currentTime, duration: audio.duration, paused: audio.paused }; audio.pause(); resolveProbe(result); }, 300);
+              }).catch((error) => { clearTimeout(timer); resolveProbe({ played: false, error: String(error) }); });
+            }, { once: true });
+            audio.addEventListener("error", () => { clearTimeout(timer); resolveProbe({ played: false, code: audio.error?.code, message: audio.error?.message }); }, { once: true });
+          });
+          return { durationMs: clip.durationMs, granularity: clip.granularity, timelinePoints: clip.timeline.length, audioBytes: clip.audioDataUrl.length, audioProbe };
+        } catch (error) { return { error: error instanceof Error ? error.message : String(error) }; }
+      }).catch((error) => ({ probeError: String(error) }));
+    }
     evidence.failureState = await evaluate(async () => {
       const gameId = window.mitangDesktop?.getClientState()["turtle-soup-game"];
       if (!gameId) return { gameId: null };
@@ -429,12 +701,12 @@ try {
       } catch (error) { return { gameId, fetchError: String(error) }; }
     }).catch((error) => ({ diagnosticError: String(error) }));
     evidence.buttons = await evaluate(() => [...document.querySelectorAll("button")].map((button) => ({ text: button.textContent?.trim(), className: button.className, rect: button.getBoundingClientRect().toJSON() }))).catch(() => []);
-    try { const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true }); await writeFile(join(outputDirectory, "desktop-failure.png"), Buffer.from(screenshot.data, "base64")); } catch { /* app may already be closed */ }
+    try { const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true }); await writeFile(join(outputDirectory, `${reportName}-failure.png`), Buffer.from(screenshot.data, "base64")); } catch { /* app may already be closed */ }
   }
 } finally {
   await closeApp();
-  await writeFile(join(outputDirectory, degradedAudio ? "desktop-degraded-audio.json" : "desktop-offline.json"), JSON.stringify(evidence, null, 2));
-  await writeFile(join(outputDirectory, degradedAudio ? "desktop-degraded-audio.log" : "desktop-offline.log"), log);
+  await writeFile(join(outputDirectory, `${reportName}.json`), JSON.stringify(evidence, null, 2));
+  await writeFile(join(outputDirectory, `${reportName}.log`), log);
   await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch((error) => {
     evidence.cleanupWarning = `Temporary profile retained after process shutdown: ${String(error)}`;
   });
@@ -445,5 +717,5 @@ if (!evidence.passed) {
   process.exitCode = 1;
 } else {
   const hash = createHash("sha256").update(await readFile(artifact)).digest("hex");
-  console.log(JSON.stringify({ passed: true, artifact, sha256: hash, checks: evidence.checks.length, runs: evidence.runs, evidence: join(outputDirectory, degradedAudio ? "desktop-degraded-audio.json" : "desktop-offline.json") }, null, 2));
+  console.log(JSON.stringify({ passed: true, artifact, sha256: hash, checks: evidence.checks.length, runs: evidence.runs, evidence: join(outputDirectory, `${reportName}.json`) }, null, 2));
 }

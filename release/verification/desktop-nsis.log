@@ -1,0 +1,16 @@
+
+
+DevTools listening on ws://127.0.0.1:9338/devtools/browser/3bfe153f-0e8c-4ea0-8e5e-45c00c9d3071
+{"at":"2026-11-30T10:50:01.272Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":52440,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\profile\\save"}
+(electron) 'safeStorage.isEncryptionAvailable' is deprecated and will be removed. Please use 'safeStorage.isAsyncEncryptionAvailable' instead.
+{"at":"2026-11-30T10:50:01.879Z","level":"info","event":"shutting_down"}
+[35500:1130/185001.934:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:476] GPU state invalid after WaitForGetOffsetInRange.
+[35500:1130/185001.934:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:476] GPU state invalid after WaitForGetOffsetInRange.
+
+
+DevTools listening on ws://127.0.0.1:9338/devtools/browser/c3abe215-b78f-4339-832e-1750bd15b1e3
+{"at":"2026-11-30T10:50:15.447Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":59510,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\profile\\save"}
+(electron) 'safeStorage.isEncryptionAvailable' is deprecated and will be removed. Please use 'safeStorage.isAsyncEncryptionAvailable' instead.
+{"at":"2026-11-30T10:50:16.026Z","level":"info","event":"shutting_down"}
+[26732:1130/185016.087:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:476] GPU state invalid after WaitForGetOffsetInRange.
+[26732:1130/185016.087:ERROR:gpu\ipc\client\command_buffer_proxy_impl.cc:476] GPU state invalid after WaitForGetOffsetInRange.

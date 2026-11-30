@@ -113,6 +113,7 @@ export interface PublicPuzzle {
   metadata: PuzzleMetadata;
   status: "PUBLISHED";
   suggestedQuestions: string[];
+  source?: { author: string; label: "原创" | "授权" | "改编" };
   isTutorial: boolean;
 }
 

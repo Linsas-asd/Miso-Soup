@@ -1,14 +1,14 @@
 {
-  "startedAt": "2026-11-30T08:51:26.797Z",
-  "legacyArtifact": "E:\\海龟\\release\\archive\\0.2.0\\谜汤-0.2.0-portable.exe",
-  "currentArtifact": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
-  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-D4OzfD",
+  "startedAt": "2026-11-30T10:50:50.093Z",
+  "legacyArtifact": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
+  "currentArtifact": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-portable.exe",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-f0aZqF",
   "checks": [
     {
       "name": "V0.2 packaged app creates a real save",
       "passed": true,
       "details": {
-        "gameId": "90eeb1a2-b96f-4486-8cb1-8a65f4eb73f3",
+        "gameId": "25bb075b-75fa-40ff-8259-21f306e8557d",
         "puzzleId": "puz_tutorial_light",
         "commandStatus": 200
       }
@@ -25,12 +25,12 @@
     }
   ],
   "legacySave": {
-    "clientStatePath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-D4OzfD\\client-state.json",
-    "gamesPath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-D4OzfD\\save\\games.json"
+    "clientStatePath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-f0aZqF\\client-state.json",
+    "gamesPath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-f0aZqF\\save\\games.json"
   },
   "sha256": {
-    "legacy": "1a1954b865a81098d4ec97976d329b118913c873d1fdb1f67147097f21492100",
-    "current": "8058351c7de7c5a2ff7017c484add41eee65666599aea314d66cce674d0dc681"
+    "legacy": "8058351c7de7c5a2ff7017c484add41eee65666599aea314d66cce674d0dc681",
+    "current": "5076ae143016126f68863872bfda539b3fa660b682c0af593a9e3d27c14bc4b3"
   },
   "passed": true
 }

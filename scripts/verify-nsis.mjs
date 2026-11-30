@@ -87,7 +87,7 @@ async function waitFor(fn, label, timeout = 30_000) {
   throw new Error(`Timed out waiting for ${label}`);
 }
 
-async function launch(executable) {
+async function launch(executable, expectedScreen = ".main-menu") {
   child = spawn(executable, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => { output += chunk.toString(); });
   child.stderr.on("data", (chunk) => { output += chunk.toString(); });
@@ -104,7 +104,7 @@ async function launch(executable) {
   if (!page) throw new Error("Chromium debugging endpoint did not start");
   await connect(page.webSocketDebuggerUrl);
   await send("Runtime.enable");
-  await waitFor(() => evaluate(() => document.querySelector(".main-menu") !== null), "main menu");
+  await waitFor(() => evaluate((selector) => document.querySelector(selector) !== null, expectedScreen), expectedScreen);
 }
 
 async function closeApp() {
@@ -158,8 +158,8 @@ try {
   check("silent NSIS uninstall removes application files", true);
   check("uninstall retains external test save", await exists(join(profile, "save", "games.json")) && await exists(join(profile, "client-state.json")));
 
-  await launch(portable);
-  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), "automatic save restore after uninstall");
+  await launch(portable, ".game-layout");
+  check("portable automatically restores the retained save after uninstall", await evaluate(() => document.querySelector(".game-layout") !== null));
   const restoredNote = await evaluate(() => document.querySelector("textarea[aria-label='推理笔记']")?.value ?? "");
   await evaluate(() => document.querySelector("button[aria-label='返回主菜单']")?.click());
   await waitFor(() => evaluate(() => document.querySelector(".main-menu") !== null), "menu after automatic restore");

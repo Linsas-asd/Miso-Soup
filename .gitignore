@@ -2,6 +2,7 @@ node_modules/
 dist/
 release/
 coverage/
+vibe_images/
 *.log
 .env
 .env.*

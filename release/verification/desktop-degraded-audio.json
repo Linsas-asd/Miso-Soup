@@ -1,7 +1,8 @@
 {
-  "artifact": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
+  "artifact": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-portable.exe",
   "degradedAudio": true,
-  "startedAt": "2026-11-30T09:01:38.941Z",
+  "speechFailure": false,
+  "startedAt": "2026-11-30T10:46:35.850Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -10,7 +11,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:52724"
+      "details": "http://127.0.0.1:62091"
     },
     {
       "name": "main menu is accessible",
@@ -31,7 +32,7 @@
       ]
     },
     {
-      "name": "V0.2.2 menu label",
+      "name": "V0.3.0 menu label",
       "passed": true
     },
     {
@@ -85,32 +86,262 @@
       ]
     },
     {
-      "name": "solo is unlimited",
-      "passed": true
-    },
-    {
-      "name": "1440 desktop three-column layout",
+      "name": "packaged study panorama asset",
       "passed": true,
       "details": {
-        "topbarHeight": 72,
-        "railWidth": 76,
-        "panelWidth": 296,
-        "noHorizontalOverflow": true,
-        "mainScrollable": true
+        "ok": true,
+        "bytes": 2736577
       }
     },
     {
-      "name": "central reasoning stage scrolls independently",
+      "name": "new game opens on the independent reading page",
       "passed": true
     },
     {
-      "name": "1280x720 high-DPI layout has no horizontal overflow",
+      "name": "reading page exposes a stable full-length text box",
+      "passed": true,
+      "details": {
+        "progress": 0,
+        "length": 89,
+        "granularity": "segment",
+        "speaking": true,
+        "paused": false,
+        "fontSize": 36.72,
+        "degraded": "",
+        "box": {
+          "width": 1120,
+          "height": 500
+        }
+      }
+    },
+    {
+      "name": "V2 reading text honors the font-size setting",
+      "passed": true,
+      "details": {
+        "initial": 36.72,
+        "enlarged": 45.9
+      }
+    },
+    {
+      "name": "V2 font size returns to its original scale",
+      "passed": true
+    },
+    {
+      "name": "opening subtitles use real Windows word boundaries",
+      "passed": true,
+      "details": {
+        "progress": 2,
+        "length": 89,
+        "granularity": "word",
+        "speaking": true,
+        "paused": false,
+        "fontSize": 36.72,
+        "degraded": "",
+        "box": {
+          "width": 1120,
+          "height": 500
+        }
+      }
+    },
+    {
+      "name": "packaged narration plays a synthesized WAV timeline",
+      "passed": true,
+      "details": {
+        "sequence": 3,
+        "mediaId": 1,
+        "type": "playing",
+        "currentTime": 0,
+        "duration": 22.645896,
+        "paused": false,
+        "ended": false,
+        "readyState": 4,
+        "error": null
+      }
+    },
+    {
+      "name": "subtitle box keeps a stable size during playback",
+      "passed": true,
+      "details": {
+        "initial": {
+          "width": 1120,
+          "height": 500
+        },
+        "active": {
+          "width": 1120,
+          "height": 500
+        }
+      }
+    },
+    {
+      "name": "pause freezes subtitles and the real audio timeline",
+      "passed": true,
+      "details": {
+        "pausedAt": 2,
+        "after": 2,
+        "pausedAudioTime": 0.181073,
+        "frozenAudioTime": 0.181073,
+        "event": {
+          "sequence": 6,
+          "mediaId": 1,
+          "type": "pause",
+          "currentTime": 0.181073,
+          "duration": 22.645896,
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "error": null
+        }
+      }
+    },
+    {
+      "name": "resume continues from the actual audio position",
+      "passed": true,
+      "details": {
+        "pausedAt": 2,
+        "pausedAudioTime": 0.181073,
+        "resumedAudioTime": 0.25542,
+        "event": {
+          "sequence": 8,
+          "mediaId": 1,
+          "type": "playing",
+          "currentTime": 0.25542,
+          "duration": 22.645896,
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "error": null
+        }
+      }
+    },
+    {
+      "name": "full text can be revealed during narration",
+      "passed": true
+    },
+    {
+      "name": "replay starts a new audio clip from the beginning",
+      "passed": true,
+      "details": {
+        "progress": 0,
+        "event": {
+          "sequence": 14,
+          "mediaId": 2,
+          "type": "playing",
+          "currentTime": 0,
+          "duration": 22.645896,
+          "paused": false,
+          "ended": false,
+          "readyState": 4,
+          "error": null
+        }
+      }
+    },
+    {
+      "name": "mute pauses the real audio and reveals the complete surface",
+      "passed": true,
+      "details": {
+        "reading": {
+          "progress": 89,
+          "length": 89,
+          "granularity": "word",
+          "speaking": false,
+          "paused": false,
+          "fontSize": 36.72,
+          "degraded": "旁白已静音，完整汤面已显示。",
+          "box": {
+            "width": 1120,
+            "height": 500
+          }
+        },
+        "event": {
+          "sequence": 17,
+          "mediaId": 2,
+          "type": "pause",
+          "currentTime": 0.019141,
+          "duration": 22.645896,
+          "paused": true,
+          "ended": false,
+          "readyState": 4,
+          "error": null
+        }
+      }
+    },
+    {
+      "name": "unmute starts a fresh playable speech clip",
+      "passed": true,
+      "details": {
+        "sequence": 20,
+        "mediaId": 3,
+        "type": "playing",
+        "currentTime": 0,
+        "duration": 22.645896,
+        "paused": false,
+        "ended": false,
+        "readyState": 4,
+        "error": null
+      }
+    },
+    {
+      "name": "skip enters the reasoning room without another question",
+      "passed": true
+    },
+    {
+      "name": "1440 desktop uses the V2 three-column study room",
+      "passed": true,
+      "details": {
+        "columnCount": 3,
+        "columnWidths": [
+          379.677,
+          596.635,
+          379.688
+        ],
+        "noOverlap": true,
+        "noHorizontalOverflow": true,
+        "surfaceScrollsIndependently": true,
+        "studyBackground": true,
+        "surfaceSource": "谜汤原创题库 · 原创",
+        "topbarHeight": 72
+      }
+    },
+    {
+      "name": "V2 columns follow the 28/44/28 proportion",
+      "passed": true,
+      "details": [
+        379.677,
+        596.635,
+        379.688
+      ]
+    },
+    {
+      "name": "surface panel shows the public puzzle source",
+      "passed": true,
+      "details": "谜汤原创题库 · 原创"
+    },
+    {
+      "name": "1920x1080 high-DPI room preserves columns and proportions",
+      "passed": true,
+      "details": {
+        "width": 1920,
+        "height": 1080,
+        "scale": 1.5,
+        "columns": 3,
+        "columnWidths": [
+          514.073,
+          807.844,
+          514.083
+        ],
+        "noOverlap": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "1280x720 high-DPI layout remains three-column without overflow",
       "passed": true,
       "details": {
         "width": 1280,
         "height": 720,
         "scale": 1.5,
-        "noHorizontalOverflow": true
+        "noHorizontalOverflow": true,
+        "columns": 3
       }
     },
     {
@@ -128,7 +359,7 @@
       "details": {
         "display": "flex",
         "noOverlap": true,
-        "noClippedClues": true,
+        "clueScrolling": true,
         "noHorizontalOverflow": true
       }
     },
@@ -141,12 +372,12 @@
       "passed": true
     },
     {
-      "name": "718x772 narrow drawer uses non-overlapping single-column sections",
+      "name": "718x772 narrow drawer uses non-overlapping scrolling sections",
       "passed": true,
       "details": {
         "display": "flex",
         "noOverlap": true,
-        "noClippedClues": true,
+        "clueScrolling": true,
         "noHorizontalOverflow": true
       }
     },
@@ -200,12 +431,20 @@
       "details": {
         "display": "flex",
         "noOverlap": true,
-        "noClippedClues": true,
+        "clueScrolling": true,
         "noHorizontalOverflow": true
       }
     },
     {
-      "name": "stopped narration button explicitly replays from the beginning",
+      "name": "history tab shows all four formal questions",
+      "passed": true
+    },
+    {
+      "name": "history replay does not add a question",
+      "passed": true
+    },
+    {
+      "name": "stopped narration button explicitly replays question and verdict",
       "passed": true
     },
     {
@@ -228,16 +467,20 @@
       }
     },
     {
+      "name": "save restores directly to the reasoning room",
+      "passed": true
+    },
+    {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-11-30T09:01:47.651Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":52724,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-r3M6Hg\\\\save\"}\n{\"at\":\"2026-11-30T09:02:00.059Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":50950,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-r3M6Hg\\\\save\"}\n"
+      "details": "{\"at\":\"2026-11-30T10:46:44.078Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":62091,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-39vAOa\\\\save\"}\n{\"at\":\"2026-11-30T10:47:05.792Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":64020,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-39vAOa\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:52724",
-        "secondOrigin": "http://127.0.0.1:50950"
+        "firstOrigin": "http://127.0.0.1:62091",
+        "secondOrigin": "http://127.0.0.1:64020"
       }
     },
     {
@@ -249,11 +492,15 @@
       "passed": true
     },
     {
+      "name": "restored history tab renders four records",
+      "passed": true
+    },
+    {
       "name": "packaged save restores notes",
       "passed": true
     },
     {
-      "name": "missing audio does not block game completion",
+      "name": "audio or speech failure does not block game completion",
       "passed": true
     },
     {
@@ -273,150 +520,471 @@
     }
   ],
   "exceptions": [],
+  "console": [
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/reveal-theme.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ui-click.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/answer-chime.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/reveal-theme.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ui-click.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/answer-chime.wav"
+    }
+  ],
   "remoteRequests": [],
   "blockedAudioRequests": 14,
   "apiResponses": [
     {
-      "requestId": "38528.5",
+      "requestId": "51636.5",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.6",
+      "requestId": "51636.6",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.7",
+      "requestId": "51636.7",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.8",
+      "requestId": "51636.8",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.9",
+      "requestId": "51636.9",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:52724/api/puzzles",
+      "url": "http://127.0.0.1:62091/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:52724/api/health",
+      "url": "http://127.0.0.1:62091/api/health",
       "status": 200
     },
     {
-      "requestId": "38528.12",
+      "requestId": "51636.12",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.13",
+      "requestId": "51636.13",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.14",
+      "requestId": "51636.14",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "38528.15",
+      "requestId": "51636.15",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:52724/api/games",
+      "url": "http://127.0.0.1:62091/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:52724/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:52724/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:52724/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:52724/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:52724/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
       "status": 400
     },
     {
-      "requestId": "42864.5",
+      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "requestId": "44528.5",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "42864.6",
+      "requestId": "44528.6",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "42864.7",
+      "requestId": "44528.7",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "42864.8",
+      "requestId": "44528.8",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "42864.9",
+      "requestId": "44528.9",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:50950/api/puzzles",
+      "url": "http://127.0.0.1:64020/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b",
+      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/health",
+      "url": "http://127.0.0.1:64020/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/puzzles",
+      "url": "http://127.0.0.1:64020/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/commands",
+      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b",
+      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:50950/api/games/43a6f6ce-61b7-4976-a8f4-b885b121308b/reveal",
+      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/reveal",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:52724"
+      "url": "http://127.0.0.1:62091"
     },
     {
-      "url": "http://127.0.0.1:50950"
+      "url": "http://127.0.0.1:64020"
     }
   ],
-  "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-game.png",
-  "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-game-1280-high-dpi.png",
-  "narrowDrawerScreenshot": "E:\\海龟\\release\\verification\\desktop-clue-drawer-718.png",
+  "speechAudio": [
+    {
+      "sequence": 1,
+      "mediaId": 1,
+      "type": "created",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 2,
+      "mediaId": 1,
+      "type": "play-called",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 3,
+      "mediaId": 1,
+      "type": "playing",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 4,
+      "mediaId": 1,
+      "type": "play-resolved",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 5,
+      "mediaId": 1,
+      "type": "pause-called",
+      "currentTime": 0.181053,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 6,
+      "mediaId": 1,
+      "type": "pause",
+      "currentTime": 0.181073,
+      "duration": 22.645896,
+      "paused": true,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 7,
+      "mediaId": 1,
+      "type": "play-called",
+      "currentTime": 0.181073,
+      "duration": 22.645896,
+      "paused": true,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 8,
+      "mediaId": 1,
+      "type": "playing",
+      "currentTime": 0.25542,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 9,
+      "mediaId": 1,
+      "type": "play-resolved",
+      "currentTime": 0.25542,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 10,
+      "mediaId": 1,
+      "type": "pause-called",
+      "currentTime": 1.447164,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 11,
+      "mediaId": 1,
+      "type": "pause",
+      "currentTime": 1.447178,
+      "duration": 22.645896,
+      "paused": true,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 12,
+      "mediaId": 2,
+      "type": "created",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 13,
+      "mediaId": 2,
+      "type": "play-called",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 14,
+      "mediaId": 2,
+      "type": "playing",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 15,
+      "mediaId": 2,
+      "type": "play-resolved",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 16,
+      "mediaId": 2,
+      "type": "pause-called",
+      "currentTime": 0.019129,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 17,
+      "mediaId": 2,
+      "type": "pause",
+      "currentTime": 0.019141,
+      "duration": 22.645896,
+      "paused": true,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 18,
+      "mediaId": 3,
+      "type": "created",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 19,
+      "mediaId": 3,
+      "type": "play-called",
+      "currentTime": 0,
+      "duration": null,
+      "paused": true,
+      "ended": false,
+      "readyState": 0,
+      "error": null
+    },
+    {
+      "sequence": 20,
+      "mediaId": 3,
+      "type": "playing",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    },
+    {
+      "sequence": 21,
+      "mediaId": 3,
+      "type": "play-resolved",
+      "currentTime": 0,
+      "duration": 22.645896,
+      "paused": false,
+      "ended": false,
+      "readyState": 4,
+      "error": null
+    }
+  ],
+  "readingScreenshot": "E:\\海龟\\release\\verification\\desktop-degraded-audio-reading.png",
+  "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-degraded-audio-game.png",
+  "fullHdScreenshot": "E:\\海龟\\release\\verification\\desktop-degraded-audio-game-1920-high-dpi.png",
+  "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-degraded-audio-game-1280-high-dpi.png",
+  "narrowDrawerScreenshot": "E:\\海龟\\release\\verification\\desktop-degraded-audio-clue-drawer-718.png",
   "passed": true
 }

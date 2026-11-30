@@ -171,9 +171,10 @@ test("independent default-path processes share real players and safe published p
   const publicItem = publicResponse.body.data[0] as Record<string, unknown>;
   assert.equal(publicItem.id, puzzle.id);
   assert.equal(publicItem.status, "PUBLISHED");
-  assert.deepEqual(Object.keys(publicItem).sort(), ["id", "isTutorial", "metadata", "status", "suggestedQuestions", "surface", "title", "version"]);
+  assert.deepEqual(Object.keys(publicItem).sort(), ["id", "isTutorial", "metadata", "source", "status", "suggestedQuestions", "surface", "title", "version"]);
+  assert.deepEqual(publicItem.source, { author: samplePuzzle.rights.author, label: "原创" });
   const publicText = JSON.stringify(publicResponse.body);
-  for (const hidden of [samplePuzzle.solution, "factGraph", hiddenDraft.id, hiddenDraft.title]) assert.equal(publicText.includes(hidden), false);
+  for (const hidden of [samplePuzzle.solution, samplePuzzle.rights.proof, "factGraph", hiddenDraft.id, hiddenDraft.title]) assert.equal(publicText.includes(hidden), false);
   assert.equal(publicText.includes("passwordHash"), false);
 
   const deprecated = await request(adminBase, `/api/admin/puzzles/${puzzle.id}/deprecate`, "POST", { reason: "下架回归" }, adminToken, CONFIRMATION);

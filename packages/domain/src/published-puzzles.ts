@@ -81,6 +81,11 @@ function parsePublicPuzzle(value: unknown, index: number): PublicPuzzle {
     invalid(`${path}.suggestedQuestions`, "suggestedQuestions must be an array of non-empty strings");
   }
   if (typeof value.isTutorial !== "boolean") invalid(`${path}.isTutorial`, "isTutorial must be boolean");
+  let source: PublicPuzzle["source"];
+  if (value.source !== undefined) {
+    if (!isRecord(value.source) || typeof value.source.author !== "string" || !value.source.author.trim() || !["原创", "授权", "改编"].includes(String(value.source.label))) invalid(`${path}.source`, "source must contain author and a supported label");
+    else source = { author: value.source.author, label: value.source.label as NonNullable<PublicPuzzle["source"]>["label"] };
+  }
   return {
     id: value.id,
     version: value.version as number,
@@ -89,6 +94,7 @@ function parsePublicPuzzle(value: unknown, index: number): PublicPuzzle {
     metadata: parseMetadata(value.metadata, `${path}.metadata`),
     status: "PUBLISHED",
     suggestedQuestions: [...value.suggestedQuestions] as string[],
+    ...(source ? { source } : {}),
     isTutorial: value.isTutorial,
   };
 }

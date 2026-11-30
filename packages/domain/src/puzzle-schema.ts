@@ -215,6 +215,7 @@ export function publicPuzzle(puzzle: PuzzlePackage): PublicPuzzle {
     metadata: structuredClone(puzzle.metadata),
     status: "PUBLISHED",
     suggestedQuestions: puzzle.questionPolicies.filter((policy) => policy.standard).slice(0, 4).map((policy) => policy.examples[0] ?? ""),
+    source: { author: puzzle.rights.author, label: puzzle.rights.sourceType === "original" ? "原创" : puzzle.rights.sourceType === "licensed" ? "授权" : "改编" },
     isTutorial: puzzle.metadata.isTutorial ?? false,
   };
 }

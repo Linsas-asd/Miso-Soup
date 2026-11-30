@@ -3,7 +3,7 @@ import { ApiError, api, type RevealPayload, type StorageHealth } from "./api.ts"
 import { getClientStorageStatus, getClientValue, removeClientValue, setClientValue, subscribeClientStorageStatus, type ClientStorageStatus } from "./client-state.ts";
 import { AudioManager, loadAudioSettings, saveAudioSettings, type AudioSettings } from "./audio.ts";
 import { extractVerificationToken, OnlineError, PlayerOnlineClient, type PlayerProfile } from "./online.ts";
-import { createSpeechProvider } from "./speech.ts";
+import { createSpeechProvider, type SpeechProgress } from "./speech.ts";
 import type { PublicAnswer, PublicGameState } from "../../../packages/domain/src/game.ts";
 import type { PublicPuzzle } from "../../../packages/domain/src/types.ts";
 
@@ -11,7 +11,7 @@ const difficultyNames = { beginner: "入门", easy: "简单", medium: "中等", 
 const tasteNames = { clear: "清汤", warm: "暖汤", red: "红汤", black: "黑汤" };
 const genreNames = { daily: "日常", campus: "校园", workplace: "职场", heartwarming: "温情", suspense: "悬疑", folklore: "民俗", scifi: "科幻" };
 const stageNames = { FOG: "迷雾", GLIMMER: "微光", APPROACH: "逼近", TRUTH: "真相" };
-type Screen = "menu" | "library" | "loading" | "game" | "reveal";
+type Screen = "menu" | "library" | "loading" | "reading" | "game" | "reveal";
 type AccountMode = "login" | "register" | "verify" | "reset-request" | "reset";
 type NarrationStatus = "idle" | "speaking" | "paused" | "muted" | "unavailable";
 type ClueCategory = PublicGameState["clues"][number]["category"];
@@ -50,6 +50,8 @@ export function App() {
   const [settings, setSettings] = useState(loadAudioSettings);
   const [voices, setVoices] = useState<{ name: string; lang: string }[]>([]);
   const [subtitle, setSubtitle] = useState("");
+  const [readingProgress, setReadingProgress] = useState(0);
+  const [readingGranularity, setReadingGranularity] = useState<SpeechProgress["granularity"]>("segment");
   const [speaking, setSpeaking] = useState(false);
   const [narrationStatus, setNarrationStatus] = useState<NarrationStatus>("idle");
   const [lastNarration, setLastNarration] = useState<{ text: string; kind: "surface" | "answer" | "reveal"; answerId?: string }>({ text: "", kind: "surface" });
@@ -65,6 +67,7 @@ export function App() {
   const audioRef = useRef<AudioManager | null>(null);
   const speechRef = useRef(createSpeechProvider());
   const speechSequence = useRef(0);
+  const composing = useRef(false);
   const questionRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
@@ -89,6 +92,13 @@ export function App() {
     document.documentElement.style.setProperty("--font-scale", String(settings.fontSize / 16));
     document.documentElement.classList.toggle("reduce-motion", settings.reduceMotion);
   }, [settings]);
+
+  useEffect(() => {
+    if ((settings.masterMuted || settings.narrationMuted) && speaking) {
+      stopSpeech("muted");
+      setReadingProgress((lastNarration.text || puzzle?.surface || "").length);
+    }
+  }, [settings.masterMuted, settings.narrationMuted, speaking]);
 
   useEffect(() => subscribeClientStorageStatus(setClientSaveStatus), []);
 
@@ -120,7 +130,7 @@ export function App() {
   }, [clueDrawerOpen]);
 
   useEffect(() => {
-    const scene = screen === "reveal" ? "reveal" : screen === "game" ? "game" : "menu";
+    const scene = screen === "reveal" ? "reveal" : screen === "game" || screen === "reading" ? "game" : "menu";
     void audioRef.current?.playMusic(scene).then(() => setMusicPlaying(audioRef.current?.isMusicPlaying() ?? false));
   }, [screen, settings.masterMuted]);
 
@@ -146,50 +156,82 @@ export function App() {
     return () => { cancelled = true; };
   }, []);
 
-  async function narrate(text: string, kind: "surface" | "answer" | "reveal" = "answer", answerId?: string): Promise<void> {
+  async function narrate(text: string, kind: "surface" | "answer" | "reveal" = "answer", answerId?: string, onProgress?: (progress: SpeechProgress) => void, settingsOverride?: AudioSettings): Promise<void> {
     if (!text.trim()) return;
+    const activeSettings = settingsOverride ?? settings;
     const sequence = ++speechSequence.current;
     setSubtitle(text); setLastNarration({ text, kind, ...(answerId ? { answerId } : {}) });
-    if (settings.masterMuted || settings.narrationMuted) { setSpeaking(false); setNarrationStatus("muted"); return; }
+    setReadingProgress(0); setReadingGranularity("segment");
+    if (activeSettings.masterMuted || activeSettings.narrationMuted) {
+      setSpeaking(false); setNarrationStatus("muted"); setReadingProgress(text.length); onProgress?.({ type: "complete", charIndex: text.length });
+      return;
+    }
     setSpeaking(true); setNarrationStatus("speaking"); audioRef.current?.duck(true);
     try {
-      const played = await speechRef.current.speak(text, settings);
-      if (sequence === speechSequence.current) { setNarrationStatus(played ? "idle" : "unavailable"); if (played) setSpokenAnswerId(answerId ?? ""); }
+      const played = await speechRef.current.speak(text, activeSettings, (progress) => {
+        if (sequence !== speechSequence.current) return;
+        if (progress.granularity) setReadingGranularity(progress.granularity);
+        if (progress.type === "boundary" && progress.charIndex !== undefined) {
+          const end = Math.min(text.length, progress.charIndex + (progress.charLength ?? 1));
+          setReadingProgress((current) => Math.max(current, end));
+        } else if (progress.type === "segment-end" && progress.charIndex !== undefined) setReadingProgress((current) => Math.max(current, progress.charIndex!));
+        else if (progress.type === "complete") setReadingProgress(text.length);
+        onProgress?.(progress);
+      });
+      if (sequence === speechSequence.current) { setNarrationStatus(played ? "idle" : "unavailable"); if (played) { setReadingProgress(text.length); setSpokenAnswerId(answerId ?? ""); } }
     } catch {
       if (sequence === speechSequence.current) setNarrationStatus("unavailable");
     } finally { if (sequence === speechSequence.current) { setSpeaking(false); audioRef.current?.duck(false); } }
   }
 
-  function cancelSpeech(): void {
-    speechSequence.current += 1; speechRef.current.cancel(); setSpeaking(false); audioRef.current?.duck(false);
-    if (lastNarration.text) setNarrationStatus("paused");
+  function stopSpeech(status: NarrationStatus = "idle"): void {
+    speechSequence.current += 1; speechRef.current.cancel(); setSpeaking(false); audioRef.current?.duck(false); setNarrationStatus(status);
   }
 
-  function toggleNarration(): void {
-    if (speaking) { cancelSpeech(); return; }
+  function cancelSpeech(): void { stopSpeech(lastNarration.text ? "paused" : "idle"); }
+
+  async function toggleNarration(): Promise<void> {
+    if (speaking) {
+      if (narrationStatus === "paused") {
+        const resumed = await speechRef.current.resume?.();
+        if (resumed) setNarrationStatus("speaking");
+      } else {
+        const paused = await speechRef.current.pause?.();
+        if (paused) setNarrationStatus("paused");
+      }
+      return;
+    }
     const text = lastNarration.text || puzzle?.surface || "";
     void narrate(text, lastNarration.kind, lastNarration.answerId);
   }
 
   function toggleNarrationMute(): void {
-    if (!settings.narrationMuted) cancelSpeech();
-    updateSetting("narrationMuted", !settings.narrationMuted);
-    setNarrationStatus(!settings.narrationMuted ? "muted" : "idle");
+    const next = !settings.narrationMuted;
+    if (next) { stopSpeech("muted"); setReadingProgress((lastNarration.text || puzzle?.surface || "").length); }
+    updateSetting("narrationMuted", next);
+    setNarrationStatus(next ? "muted" : "idle");
+    if (!next && screen === "reading" && puzzle) void narrate(puzzle.surface, "surface", undefined, undefined, { ...settings, narrationMuted: false });
   }
 
-  function dismissSpeech(): void {
-    speechSequence.current += 1; speechRef.current.cancel(); setSpeaking(false); setSubtitle(""); setNarrationStatus("idle"); audioRef.current?.duck(false);
+  function dismissSpeech(): void { stopSpeech(); setSubtitle(""); }
+
+  function replaySurface(): void {
+    if (!puzzle) return;
+    setScreen("reading"); setReadingProgress(0); void narrate(puzzle.surface, "surface");
   }
 
-  async function toggleMusic(): Promise<void> {
+  function finishReading(): void {
+    stopSpeech(); setSubtitle(""); setScreen("game");
+  }
+
+  function toggleMusic(): void { void (async () => {
     await audioRef.current?.unlock();
-    const scene = screen === "reveal" ? "reveal" : screen === "game" ? "game" : "menu";
-    if (settings.masterMuted) { updateSetting("masterMuted", false); await audioRef.current?.playMusic(scene); }
+    if (settings.masterMuted) { updateSetting("masterMuted", false); await audioRef.current?.playMusic(screen === "reveal" ? "reveal" : screen === "game" || screen === "reading" ? "game" : "menu"); }
     else if (audioRef.current?.isMusicPlaying()) audioRef.current?.pauseMusic();
-    else if (!audioRef.current?.hasCurrentMusic()) await audioRef.current?.playMusic(scene);
+    else if (!audioRef.current?.hasCurrentMusic()) await audioRef.current?.playMusic(screen === "reveal" ? "reveal" : screen === "game" || screen === "reading" ? "game" : "menu");
     else await audioRef.current?.resumeMusic();
     setMusicPlaying(audioRef.current?.isMusicPlaying() ?? false);
-  }
+  })(); }
 
   async function resume(gameId: string): Promise<void> {
     setScreen("loading"); setError("");
@@ -224,7 +266,7 @@ export function App() {
       setStartedAt(Date.parse(data.state.createdAt)); setElapsedSeconds(0); setSaveStatus("saved"); setSpokenAnswerId("");
       try { await Promise.all([setClientValue("turtle-soup-game", data.state.gameId), setClientValue("turtle-soup-name", name.trim() || "推理者"), setClientValue("mitang-started-at", String(Date.now()))]); }
       catch { setNotice("本局已保存，但续玩入口写入失败；请检查磁盘权限，暂时不要关闭程序。"); }
-      setScreen("game"); audioRef.current?.effect("click");
+      setScreen("reading"); audioRef.current?.effect("click");
       void narrate(data.puzzle.surface, "surface");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "开局失败"); }
     finally { setBusy(false); }
@@ -240,7 +282,7 @@ export function App() {
         const answer = result.state.answers.at(-1);
         if (answer) {
           if (answer.formal) audioRef.current?.effect("answer");
-          void narrate(answer.displayAnswer, "answer", answer.questionId);
+          void narrate(`${answer.question}。${answer.displayAnswer}`, "answer", answer.questionId);
         }
       }
       if (success) setNotice(success);
@@ -258,7 +300,7 @@ export function App() {
   }
 
   async function submitQuestion(event?: FormEvent): Promise<void> {
-    event?.preventDefault(); const text = question.trim(); if (busy) return;
+    event?.preventDefault(); const text = question.trim(); if (busy || composing.current) return;
     if (!text) { setError("请输入一个问题，推荐问题可直接填入。"); questionRef.current?.focus(); return; }
     if (await sendCommand({ type: "SUBMIT_QUESTION", question: text })) setQuestion("");
   }
@@ -277,7 +319,7 @@ export function App() {
     const current = (await api.state(state.gameId)).state; setElapsedSeconds(Math.max(1, Math.round((Date.now() - startedAt) / 1000))); setShowGiveUp(false); await loadReveal(current.gameId, current);
   }
 
-  async function clearSavedGame(): Promise<void> { await Promise.all([removeClientValue("turtle-soup-game"), removeClientValue("mitang-started-at")]).catch(() => undefined); setState(null); setReveal(null); setPuzzle(null); setNotice(""); setError(""); }
+  async function clearSavedGame(): Promise<void> { stopSpeech(); await Promise.all([removeClientValue("turtle-soup-game"), removeClientValue("mitang-started-at")]).catch(() => undefined); setState(null); setReveal(null); setPuzzle(null); setNotice(""); setError(""); }
   function backToLibrary(): void { void clearSavedGame().then(() => setScreen("library")); }
   function nextPuzzle(): void { if (!puzzle) return; const next = puzzles[puzzles.findIndex((item) => item.id === puzzle.id) + 1]; if (next) void startGame(next.id); else backToLibrary(); }
 
@@ -315,53 +357,56 @@ export function App() {
   const formalAnswers = state?.answers.filter((answer) => answer.formal) ?? [];
   const latestFormal = formalAnswers.at(-1);
   const elapsedLabel = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
-  const phase = screen === "loading" ? "LOADING" : error ? "ERROR" : screen === "reveal" ? (reviewOpen ? "REVIEW" : "REVEAL") : screen === "menu" ? "READY" : showHint ? "HINT_MODAL" : showAnswer ? "FINAL_ANSWER_MODAL" : speaking ? (lastNarration.kind === "surface" ? "READING_SURFACE" : "ANSWERING") : busy ? "ANSWERING" : latestFormal ? "ANSWER_RESULT" : "READY";
+  const phase = screen === "loading" ? "LOADING" : error ? "ERROR" : screen === "reveal" ? (reviewOpen ? "REVIEW" : "REVEAL") : screen === "reading" ? "READING_SURFACE" : screen === "menu" ? "READY" : showHint ? "HINT_MODAL" : showAnswer ? "FINAL_ANSWER_MODAL" : speaking ? "ANSWERING" : busy ? "ANSWERING" : latestFormal ? "ANSWER_RESULT" : "READY";
   const appStyle = { "--font-scale": settings.fontSize / 16 } as CSSProperties;
   return (
-    <div className={`app ${screen === "game" ? "in-game" : ""} stage-${state?.atmosphereStage.toLowerCase() ?? "fog"}`} style={appStyle} data-phase={phase} onPointerDown={() => audioRef.current?.effect("click")}>
+    <div className={`app ${screen === "game" || screen === "reading" ? "in-game" : ""} stage-${state?.atmosphereStage.toLowerCase() ?? "fog"}`} style={appStyle} data-phase={phase} onPointerDown={() => audioRef.current?.effect("click")}>
       <div className="ambient" aria-hidden="true"><span /><span /><span /><span /><span /></div>
       <header className="topbar" inert={clueDrawerOpen || undefined}>
-        <button className="brand" onClick={() => setScreen("menu")} aria-label="返回主菜单"><span className="brand-mark">汤</span><span><strong>谜汤</strong><small>LATERAL THINKING</small></span></button>
-        {screen === "game" && state && puzzle && <div className="archive-context"><span className="archive-number">ARCHIVE · {puzzle.id.replace(/[^a-z0-9-]/gi, "").slice(-12).toUpperCase()}</span><strong>{puzzle.title}</strong><span className="mode-label">单人推理</span></div>}
+        <button className="brand" onClick={() => { stopSpeech(); setScreen("menu"); }} aria-label="返回主菜单"><span className="brand-mark">汤</span><span><strong>谜汤</strong><small>LATERAL THINKING</small></span></button>
+        {(screen === "game" || screen === "reading") && state && puzzle && <div className="archive-context"><span className="archive-number">ARCHIVE · {puzzle.id.replace(/[^a-z0-9-]/gi, "").slice(-12).toUpperCase()}</span><strong>{puzzle.title}</strong><span className="mode-label">{screen === "reading" ? "主持人开场" : "单人推理"}</span></div>}
         <div className="topbar-right">
-          {(screen === "game" || clientSaveStatus !== "saved") && <span className={`save-badge save-${clientSaveStatus === "error" ? "error" : clientSaveStatus === "saving" ? "saving" : saveStatus}`} title={clientSaveStatus === "error" ? "设置、笔记或续玩入口写入失败，请检查磁盘权限" : undefined}><i />{clientSaveStatus === "error" ? "本机写入失败" : clientSaveStatus === "saving" ? "正在保存" : saveStatus === "saving" ? "保存中" : saveStatus === "error" ? "保存异常" : "已保存到本机"}</span>}
-          <button className={`icon-button ${musicPlaying ? "active" : ""}`} onClick={() => void toggleMusic()} aria-label={musicPlaying ? "暂停背景音乐" : "播放背景音乐"} title={musicPlaying ? "暂停背景音乐" : "播放背景音乐"}><span>{musicPlaying ? "♫" : "♪"}</span></button>
-          {screen === "game" && <button className={`icon-button ${speaking ? "active" : ""}`} onClick={toggleNarration} aria-label={speaking ? "暂停旁白" : "重播旁白"} title={speaking ? "暂停旁白" : "从头重播旁白"}><span>{speaking ? "Ⅱ" : "▷"}</span></button>}
+          {(screen === "game" || screen === "reading" || clientSaveStatus !== "saved") && <span className={`save-badge save-${clientSaveStatus === "error" ? "error" : clientSaveStatus === "saving" ? "saving" : saveStatus}`} title={clientSaveStatus === "error" ? "设置、笔记或续玩入口写入失败，请检查磁盘权限" : undefined}><i />{clientSaveStatus === "error" ? "本机写入失败" : clientSaveStatus === "saving" ? "正在保存" : saveStatus === "saving" ? "保存中" : saveStatus === "error" ? "保存异常" : "已保存到本机"}</span>}
+          <button className={`icon-button ${musicPlaying ? "active" : ""}`} onClick={toggleMusic} aria-label={musicPlaying ? "暂停背景音乐" : "播放背景音乐"} title={musicPlaying ? "暂停背景音乐" : "播放背景音乐"}><span>{musicPlaying ? "♫" : "♪"}</span></button>
+          {(screen === "game" || screen === "reading") && <button className={`icon-button ${speaking ? "active" : ""}`} onClick={() => void toggleNarration()} aria-label={speaking ? narrationStatus === "paused" ? "继续旁白" : "暂停旁白" : "重播旁白"} title={speaking ? narrationStatus === "paused" ? "继续旁白" : "暂停旁白" : "从头重播旁白"}><span>{speaking && narrationStatus !== "paused" ? "Ⅱ" : "▷"}</span></button>}
           <button className="ghost compact" onClick={() => setShowSettings(true)}>设置</button>
+          {screen === "game" && <button className="ghost compact room-exit" onClick={() => setShowSave(true)}>退出房间</button>}
           <button className="account-button" onClick={() => setShowAccount(true)} aria-label="账户菜单"><span className="profile">{(profile?.nickname || name).slice(0, 1) || "推"}</span><span>{profile ? profile.nickname : "离线访客"}</span><b>⌄</b></button>
         </div>
       </header>
       {(error || notice) && <div className={`toast ${error ? "toast-error" : ""}`} role="status"><span>{error || notice}</span><button onClick={() => { setError(""); setNotice(""); }} aria-label="关闭提示">×</button></div>}
-      {subtitle && <div className="speech-bar" role="status"><span className="speech-label">旁白</span><p>{subtitle}</p><button onClick={dismissSpeech}>关闭</button></div>}
+      {subtitle && screen !== "reading" && <div className="speech-bar" role="status"><span className="speech-label">主持人</span><p>{subtitle}</p><button onClick={dismissSpeech}>关闭</button></div>}
       {screen === "menu" && <MainMenu canContinue={Boolean(savedGame())} onContinue={() => { const id = savedGame(); if (id) void resume(id); }} onLibrary={() => setScreen("library")} onTutorial={() => { const tutorial = puzzles.find((item) => item.isTutorial); if (tutorial) void startGame(tutorial.id); else setNotice("教学关正在加载，请稍候"); }} />}
       {screen === "library" && <Library puzzles={puzzles} completed={completed} favorites={favorites} name={name} setName={setName} busy={busy} onBack={() => setScreen(savedGame() ? "game" : "menu")} onStart={(id) => void startGame(id)} onFavorite={toggleFavorite} />}
       {screen === "loading" && <div className="center-state"><div className="loader" /><h2>正在温汤…</h2><p>恢复场景与推理记录</p></div>}
+      {screen === "reading" && puzzle && <ReadingPage puzzle={puzzle} text={puzzle.surface} progress={readingProgress} granularity={readingGranularity} speaking={speaking} paused={narrationStatus === "paused"} muted={settings.masterMuted || settings.narrationMuted} unavailable={narrationStatus === "unavailable"} canPause={Boolean(speechRef.current.pause && speechRef.current.resume)} onTogglePause={() => void toggleNarration()} onReplay={() => void narrate(puzzle.surface, "surface")} onMute={toggleNarrationMute} onEnter={finishReading} />}
       {screen === "game" && state && puzzle && <main className="game-layout">
-        <SideRail active="game" inert={clueDrawerOpen || undefined} onGame={() => setScreen("game")} onLibrary={() => setScreen("library")} onSave={() => setShowSave(true)} onAchievements={() => setShowAchievements(true)} onSettings={() => setShowSettings(true)} />
-        <section className="game-main" inert={clueDrawerOpen || undefined}>
-          <div className="scene-heading"><div><span className="eyebrow">单人挑战 · 本地规则主持</span><h1>{puzzle.title}</h1><div className="scene-meta"><span>{difficultyNames[puzzle.metadata.difficulty]}</span><i />{tasteNames[puzzle.metadata.taste]}<i />约 {puzzle.metadata.estimatedMinutes} 分钟<i />本局 {elapsedLabel}</div></div><div className="scene-actions"><div className="stage-pill"><span />{stageNames[state.atmosphereStage]}</div><button ref={drawerTriggerRef} className="ghost compact clue-drawer-toggle" onClick={() => setClueDrawerOpen(true)}>线索册 {state.clues.length}/{state.totalClues}</button></div></div>
+        <section className="game-main">
+          <div className="room-status" inert={clueDrawerOpen || undefined}><div><span className="room-live-dot" />{stageNames[state.atmosphereStage]}<i />单人模式 · 不限时<i />本局 {elapsedLabel}</div><div className="room-status-actions"><button className="text-button inline room-give-up" onClick={() => setShowGiveUp(true)}>放弃并揭晓</button><button ref={drawerTriggerRef} className="ghost compact clue-drawer-toggle" onClick={() => setClueDrawerOpen(true)}>线索与记录 {state.clues.length}/{state.totalClues}</button></div></div>
           {puzzle.isTutorial && <TutorialGuide step={state.answers.length === 0 ? 1 : state.revealedHints.length === 0 ? 2 : 3} />}
-          <article className="surface-card"><div className="surface-title"><span className="card-label">汤 面</span><span className="surface-number">NO. {String(puzzles.findIndex((item) => item.id === puzzle.id) + 1).padStart(3, "0")}</span></div><p>{puzzle.surface}</p><div className="surface-footer"><div className="narration-controls"><button className={`text-button inline ${speaking ? "speaking" : ""}`} onClick={toggleNarration}>{speaking ? "暂停旁白" : "重播汤面"}</button><button className="text-button inline" onClick={toggleNarrationMute}>{settings.narrationMuted ? "旁白已静音" : "旁白静音"}</button><span className={`narration-status status-${narrationStatus}`}>{narrationStatus === "unavailable" ? "语音不可用 · 已显示文字" : narrationStatus === "muted" ? "已静音 · 文字可用" : narrationStatus === "speaking" ? "正在朗读" : narrationStatus === "paused" ? "朗读已停止 · 从头重播" : "系统语音 · 可重播"}</span></div><span>进度自动保存在本机</span></div></article>
-          <section className="latest-answer-section" aria-label="最新正式回答">
-            <div className="section-title"><h2>主持人回答</h2><span>{latestFormal ? "最新裁决" : "等待第一次提问"}</span></div>
-            {latestFormal ? <LatestAnswer answer={latestFormal} state={state} speaking={spokenAnswerId === latestFormal.questionId && speaking} narrationStatus={narrationStatus} onReplay={() => void narrate(latestFormal.displayAnswer, "answer", latestFormal.questionId)} /> : <div className="answer-waiting"><span>是 / 否 / 无法判断 / 不重要</span><p>用一个清晰的是非问题，打开推理的第一步。</p></div>}
-          </section>
-          <form className="question-form" onSubmit={(event) => void submitQuestion(event)}><div className="turn-line"><span><i />轮到你了</span><span>单人模式 · 不限时</span></div><div className="input-row"><input ref={questionRef} aria-label="输入封闭式问题" value={question} maxLength={200} disabled={busy} onChange={(event) => setQuestion(event.target.value)} placeholder="输入一个可以用是或否回答的问题" /><button className="primary" disabled={busy}>{busy ? "思考中…" : "提问"}<span>↗</span></button></div><p className="input-help">Enter 提交 · {question.length}/200 · 开放题会得到改写提示，不扣除提示点</p></form>
-          <section className="recommended-section" aria-label="推荐问题"><div className="section-title"><h2>推荐问法</h2><span>点击填入，不自动提交</span></div><div className="suggestions">{puzzle.suggestedQuestions.slice(0, 3).map((item, index) => <button key={item} disabled={busy} onClick={() => fillQuestion(item)}><span>0{index + 1}</span>{item}<b>↗</b></button>)}</div></section>
-          <section className="conversation" aria-label="问答记录"><div className="section-title"><h2>推理记录</h2><span>{formalAnswers.length} 次正式提问</span></div><div className="answer-feed" ref={feedRef}>
-            {state.answers.length === 0 ? <div className="empty-feed"><div className="empty-icon">?</div><h3>从第一个问题开始</h3><p>一次只确认一个事实，回答与线索会按顺序沉淀。</p></div> : state.answers.map((answer, index) => <AnswerRecord key={answer.questionId} answer={answer} index={index} state={state} spoken={spokenAnswerId === answer.questionId && speaking} onReplay={() => void narrate(answer.displayAnswer, "answer", answer.questionId)} />)}
-          </div></section>
-          <section className="notes-card"><div className="section-title"><h2>推理笔记</h2><span>自动保存 · 仅存本机 · 在线同步未开放</span></div><textarea aria-label="推理笔记" value={notes[puzzle.id] ?? ""} maxLength={5000} onChange={(event) => updateNotes(puzzle.id, event.target.value)} placeholder="记录人物关系、时间线和你自己的假设…" /><div className="notes-footer"><span>{(notes[puzzle.id] ?? "").length} / 5000</span><button className="text-button inline" disabled={!notes[puzzle.id]} onClick={() => { if (window.confirm("清空这道题的本地推理笔记？")) updateNotes(puzzle.id, ""); }}>清空笔记</button></div></section>
+          <div className="room-grid">
+            <article className="parchment surface-paper" aria-label="汤面" inert={clueDrawerOpen || undefined}>
+              <div className="paper-heading"><div><span className="paper-kicker">汤 面</span><h1>《{puzzle.title}》</h1>{puzzle.source && <p className="surface-source">{puzzle.source.author} · {puzzle.source.label}</p>}</div><span className="surface-number">NO. {String(puzzles.findIndex((item) => item.id === puzzle.id) + 1).padStart(3, "0")}</span></div>
+              <div className="surface-scroll"><p>{puzzle.surface}</p></div>
+              <div className="paper-footer"><button className="paper-button" onClick={replaySurface}>↻ 重听汤面</button><span>进度自动保存在本机</span></div>
+            </article>
+            <section className="reasoning-core" aria-label="推理操作区" inert={clueDrawerOpen || undefined}>
+              {latestFormal ? <LatestAnswer answer={latestFormal} state={state} speaking={spokenAnswerId === latestFormal.questionId && speaking} narrationStatus={narrationStatus} onReplay={() => void narrate(`${latestFormal.question}。${latestFormal.displayAnswer}`, "answer", latestFormal.questionId)} /> : <div className="answer-waiting"><span>书房静候你的第一个问题</span><p>是 / 否 / 无法判断 / 不重要</p></div>}
+              <form className="question-form" onSubmit={(event) => void submitQuestion(event)} onKeyDown={(event) => { if (event.key === "Enter" && (event.nativeEvent.isComposing || composing.current)) event.preventDefault(); }}>
+                <label htmlFor="question-input">向主持人提问</label>
+                <div className="input-row"><input id="question-input" ref={questionRef} aria-label="输入封闭式问题" value={question} maxLength={200} disabled={busy} onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }} onChange={(event) => setQuestion(event.target.value)} placeholder="输入一个可以用是或否回答的问题" /><button className="primary" disabled={busy || composing.current}>{busy ? "思考中…" : "提问"}<span>↗</span></button></div>
+                <p className="input-help">Enter 提交 · {question.length}/200 · 开放题会得到改写提示</p>
+              </form>
+              <details className="recommended-section"><summary>推荐问法 <span>点击填入，不自动提交</span></summary><div className="suggestions">{puzzle.suggestedQuestions.slice(0, 3).map((item, index) => <button key={item} disabled={busy} onClick={() => fillQuestion(item)}><span>0{index + 1}</span>{item}<b>↗</b></button>)}</div></details>
+              <div className="room-actions"><button className="secondary" disabled={busy || state.nextHintCost === 0} onClick={openHint}><span>获取提示</span><small>剩余 {state.players[0]?.hintPoints ?? 0} 点 · 消耗 {state.nextHintCost || "—"}</small></button><button className="secondary submit-reasoning" disabled={busy} onClick={() => setShowAnswer(true)}><span>提交推理</span><small>还原完整汤底</small></button></div>
+            </section>
+            {clueDrawerOpen && <button className="drawer-backdrop" aria-label="关闭线索册" onClick={() => setClueDrawerOpen(false)} />}
+            <aside ref={drawerRef} className={`side-panel ${clueDrawerOpen ? "open" : ""}`} role={compactLayout ? "dialog" : undefined} aria-modal={compactLayout || undefined} aria-label="线索与提问记录" aria-hidden={drawerHidden || undefined} inert={drawerHidden || undefined}>
+              <div className="drawer-heading"><strong>书房手记</strong><button className="icon-button drawer-close" onClick={() => setClueDrawerOpen(false)} aria-label="关闭线索册">×</button></div>
+              <StudyPanel state={state} notes={notes[puzzle.id] ?? ""} onNotes={(value) => updateNotes(puzzle.id, value)} onReplay={(answer) => void narrate(`${answer.question}。${answer.displayAnswer}`, "answer", answer.questionId)} />
+            </aside>
+          </div>
         </section>
-        {clueDrawerOpen && <button className="drawer-backdrop" aria-label="关闭线索册" onClick={() => setClueDrawerOpen(false)} />}
-        <aside ref={drawerRef} className={`side-panel ${clueDrawerOpen ? "open" : ""}`} role={compactLayout ? "dialog" : undefined} aria-modal={compactLayout || undefined} aria-label="线索册" aria-hidden={drawerHidden || undefined} inert={drawerHidden || undefined}>
-          <div className="drawer-heading"><strong>线索册</strong><button className="icon-button drawer-close" onClick={() => setClueDrawerOpen(false)} aria-label="关闭线索册">×</button></div>
-          <ClueBook state={state} />
-          <StoryTimeline state={state} />
-          <div className="action-panel"><button className="secondary" disabled={busy || state.nextHintCost === 0} onClick={openHint}><span>请求提示</span><small>{state.players[0]?.hintPoints ?? 0} 点 · 消耗 {state.nextHintCost || "—"}</small></button><button className="secondary" disabled={busy} onClick={() => setShowAnswer(true)}><span>提交汤底</span><small>完成推理</small></button><button className="text-button" disabled={busy} onClick={() => setShowGiveUp(true)}>放弃并查看真相</button></div>
-          <MusicPanel playing={musicPlaying} muted={settings.masterMuted} volume={settings.musicVolume} scene={screen} onToggle={() => void toggleMusic()} onMute={() => { updateSetting("masterMuted", !settings.masterMuted); }} onVolume={(value) => updateSetting("musicVolume", value)} />
-          <div className="rules-note"><strong>主持人守则</strong><p>正式回答只有“是 / 否 / 无法判断 / 不重要”。开放题和多重问题会单独提示，不作为正式裁决。</p></div>
-        </aside>
       </main>}
       {screen === "reveal" && reveal && state && <Reveal reveal={reveal} state={state} puzzle={puzzle} seconds={elapsedSeconds} onRestart={backToLibrary} onNext={nextPuzzle} hasNext={Boolean(puzzle && puzzles.findIndex((item) => item.id === puzzle.id) < puzzles.length - 1)} onRead={() => void narrate(reveal.solution, "reveal")} onReplay={(answer) => void narrate(answer, "answer")} reviewOpen={reviewOpen} onReview={setReviewOpen} />}
       {showHint && state && <Modal title="请求一条提示" onClose={() => setShowHint(false)}><p className="modal-intro">提示会直接加入线索册，并计入本局统计。当前剩余 {state.players[0]?.hintPoints ?? 0} 点，本次消耗 {state.nextHintCost} 点。</p><div className="modal-footer"><button className="ghost" onClick={() => setShowHint(false)}>再想想</button><button className="primary" disabled={busy} onClick={() => void requestHint()}>{busy ? "整理中…" : `使用 ${state.nextHintCost} 点提示`}</button></div></Modal>}
@@ -375,8 +420,72 @@ export function App() {
   );
 }
 
+function ReadingPage({ puzzle, text, progress, granularity, speaking, paused, muted, unavailable, canPause, onTogglePause, onReplay, onMute, onEnter }: { puzzle: PublicPuzzle; text: string; progress: number; granularity: SpeechProgress["granularity"]; speaking: boolean; paused: boolean; muted: boolean; unavailable: boolean; canPause: boolean; onTogglePause: () => void; onReplay: () => void; onMute: () => void; onEnter: () => void }) {
+  const [showFull, setShowFull] = useState(false);
+  const segments = splitReadingSegments(text);
+  const visibleProgress = showFull || muted || unavailable || (!speaking && !paused && progress >= text.length) ? text.length : progress;
+  const completedSentence = segments.filter((segment) => segment.end <= visibleProgress && /[。！？!?；;]$/.test(segment.text)).at(-1)?.text ?? "";
+  const active = segments.find((segment) => segment.end > visibleProgress);
+  return <main className="reading-page" data-sync-granularity={granularity} data-progress={visibleProgress} data-speaking={speaking} data-paused={paused}>
+    <div className="reading-grain" aria-hidden="true" />
+    <header className="reading-heading"><h1>《{puzzle.title}》</h1><p>{puzzle.source ? `${puzzle.source.author} · ${puzzle.source.label}` : "谜汤题库"}</p></header>
+    <section className="reading-stage" aria-label="开场朗读">
+      <div className="reading-copy" aria-hidden="true">{segments.map((segment) => {
+        const visible = Math.max(0, Math.min(segment.text.length, visibleProgress - segment.start));
+        const state = visible <= 0 ? "future" : segment.end <= visibleProgress ? "past" : "current";
+        return <span key={segment.start} className={`reading-segment ${state} ${active?.start === segment.start ? "active" : ""}`}>{segment.text.slice(0, visible)}<span className="reading-hidden">{segment.text.slice(visible)}</span></span>;
+      })}</div>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">{completedSentence}</div>
+      {visibleProgress === 0 && <p className="reading-preparing">{speaking ? "主持人正在准备声音…" : paused ? "朗读已暂停" : "书房正在安静下来…"}</p>}
+      {(muted || unavailable) && <p className="reading-degraded">{muted ? "旁白已静音，完整汤面已显示。" : "系统语音不可用，完整汤面已显示。仍可继续推理。"}</p>}
+    </section>
+    <footer className="reading-controls">
+      <div className="reading-secondary"><button className="reading-button" onClick={() => { setShowFull(false); onReplay(); }}>↻ 重听</button>{canPause && (speaking || paused) && <button className="reading-button" onClick={onTogglePause}>{paused ? "继续" : "暂停"}</button>}<button className="reading-button" onClick={onMute}>{muted ? "取消静音" : "静音"}</button><button className="reading-button" onClick={() => setShowFull((current) => !current)}>{showFull ? "收起全文" : "查看全文"}</button></div>
+      <button className="reading-enter" onClick={onEnter}>{speaking || paused ? "跳过并进入" : "进入推理室"}<span>→</span></button>
+    </footer>
+    <p className="reading-sync-note">{granularity === "word" ? "字幕跟随系统语音字词边界" : granularity === "sentence" ? "字幕跟随系统语音句级边界" : "字幕跟随实际语音句段"}</p>
+  </main>;
+}
+
+function splitReadingSegments(text: string): { text: string; start: number; end: number }[] {
+  const pieces = text.match(/[^。！？!?；;\n]+[。！？!?；;]?|[。！？!?；;]+|\n/g) ?? [text];
+  let offset = 0;
+  return pieces.map((piece) => {
+    const index = text.indexOf(piece, offset);
+    const start = index >= 0 ? index : offset;
+    offset = start + piece.length;
+    return { text: piece, start, end: offset };
+  });
+}
+
+function StudyPanel({ state, notes, onNotes, onReplay }: { state: PublicGameState; notes: string; onNotes: (value: string) => void; onReplay: (answer: PublicAnswer) => void }) {
+  const [tab, setTab] = useState<"clues" | "history">("clues");
+  const [category, setCategory] = useState<"全部" | ClueCategory>("全部");
+  const categories: ("全部" | ClueCategory)[] = ["全部", "人物", "地点", "时间", "物件"];
+  const clues = state.clues.filter((clue) => category === "全部" || clue.category === category);
+  const formal = state.answers.filter((answer) => answer.formal);
+  const percent = state.totalClues ? Math.round(state.clues.length / state.totalClues * 100) : 0;
+  return <div className="parchment study-paper">
+    <div className="study-tabs" role="tablist" aria-label="书房手记栏目"><button role="tab" aria-selected={tab === "clues"} className={tab === "clues" ? "active" : ""} onClick={() => setTab("clues")}>线索</button><button role="tab" aria-selected={tab === "history"} className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>提问记录</button></div>
+    {tab === "clues" ? <section className="clue-book" role="tabpanel" aria-label="线索">
+      <div className="clue-progress"><div><span className="paper-kicker">已掌握线索</span><strong>{state.clues.length}<small> / {state.totalClues}</small></strong><p>线索命中率 {percent}%</p></div><div className="clue-progress-track"><span style={{ width: `${percent}%` }} /></div></div>
+      <div className="clue-filters" aria-label="线索分类筛选">{categories.map((item) => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div>
+      <div className="clue-list">{clues.map((clue) => {
+        const discovery = state.answers.find((answer) => answer.eyeIds?.includes(clue.id));
+        return <article className="clue-entry discovered" key={clue.id}><div className="clue-entry-top"><span>◇</span><b>{clue.category}</b>{state.clueProgress.find((entry) => entry.id === clue.id)?.required && <small>关键汤眼</small>}</div><p>{clue.text}</p>{discovery && <details><summary>首次发现于</summary><span>“{discovery.question}” → {discovery.displayAnswer}</span></details>}</article>;
+      })}{clues.length === 0 && <div className="clue-empty"><span>◇</span><p>第一条线索，藏在下一问里。</p><small>已命中的关键线索与获得的提示都会保存在这里。</small></div>}</div>
+      {state.revealedHints.map((hint) => <div className="hint-card" key={hint.level}><span>提示 {hint.level}</span><p>{hint.text}</p></div>)}
+    </section> : <section className="conversation" role="tabpanel" aria-label="提问记录"><div className="section-title"><h2>推理记录</h2><span>{formal.length} 次正式提问</span></div><div className="answer-feed">{state.answers.length === 0 ? <div className="clue-empty"><span>?</span><p>还没有提问</p><small>正式回答与改写提示都会按顺序留下。</small></div> : state.answers.map((answer, index) => <AnswerRecord key={answer.questionId} answer={answer} index={index} state={state} spoken={false} onReplay={() => onReplay(answer)} />)}</div></section>}
+    <div className="study-secondary">
+      <details><summary>推理笔记</summary><textarea aria-label="推理笔记" value={notes} maxLength={5000} onChange={(event) => onNotes(event.target.value)} placeholder="记录人物关系、时间线和你自己的假设…" /><small>自动保存 · 仅存本机</small></details>
+      <details><summary>故事进程</summary><StoryTimeline state={state} /></details>
+      <details><summary>主持人守则</summary><p>正式回答只有“是 / 否 / 无法判断 / 不重要”。开放题和多重问题会单独提示，不作为正式裁决。单人不限时，进度自动保存在本机。</p></details>
+    </div>
+  </div>;
+}
+
 function MainMenu({ canContinue, onContinue, onLibrary, onTutorial }: { canContinue: boolean; onContinue: () => void; onLibrary: () => void; onTutorial: () => void }) {
-  return <main className="main-menu"><section className="menu-hero"><span className="eyebrow">一碗汤 · 一个未被说出的真相</span><h1>谜汤</h1><p>在雨声里提问，在规则中推理。<br />完整离线单人体验，进度自动保存在本机。</p><div className="menu-actions"><button className="primary" onClick={onLibrary}>开始推理 <span>→</span></button><button className="secondary" disabled={!canContinue} onClick={onContinue}>继续上局</button><button className="ghost" onClick={onTutorial}>新手教学</button></div></section><section className="mode-panel"><div className="section-title"><h2>游戏模式</h2><span>V0.2.2 离线版</span></div><button className="mode-card active" onClick={onLibrary}><span className="mode-icon">独</span><span><strong>单人推理</strong><small>本地题库 · 规则主持 · 自动存档</small></span><b>已启用</b></button>{[["多人联机", "尚需房间服务与同步协议"], ["在线 AI 主持", "尚需模型适配与安全裁决"], ["语音游玩", "尚需语音识别适配"], ["创意工坊", "尚需 UGC 审核与版本管理"]].map(([title, detail]) => <button className="mode-card" key={title} disabled><span className="mode-icon">{title?.slice(0, 1) ?? "未"}</span><span><strong>{title ?? "未来模式"}</strong><small>{detail}</small></span><b>尚未启用</b></button>)}</section></main>;
+  return <main className="main-menu"><section className="menu-hero"><span className="eyebrow">一碗汤 · 一个未被说出的真相</span><h1>谜汤</h1><p>在雨声里提问，在规则中推理。<br />完整离线单人体验，进度自动保存在本机。</p><div className="menu-actions"><button className="primary" onClick={onLibrary}>开始推理 <span>→</span></button><button className="secondary" disabled={!canContinue} onClick={onContinue}>继续上局</button><button className="ghost" onClick={onTutorial}>新手教学</button></div></section><section className="mode-panel"><div className="section-title"><h2>游戏模式</h2><span>V0.3.0 离线版</span></div><button className="mode-card active" onClick={onLibrary}><span className="mode-icon">独</span><span><strong>单人推理</strong><small>本地题库 · 规则主持 · 自动存档</small></span><b>已启用</b></button>{[["多人联机", "尚需房间服务与同步协议"], ["在线 AI 主持", "尚需模型适配与安全裁决"], ["语音游玩", "尚需语音识别适配"], ["创意工坊", "尚需 UGC 审核与版本管理"]].map(([title, detail]) => <button className="mode-card" key={title} disabled><span className="mode-icon">{title?.slice(0, 1) ?? "未"}</span><span><strong>{title ?? "未来模式"}</strong><small>{detail}</small></span><b>尚未启用</b></button>)}</section></main>;
 }
 
 function SideRail({ active, inert, onGame, onLibrary, onSave, onAchievements, onSettings }: { active: string; inert?: boolean; onGame: () => void; onLibrary: () => void; onSave: () => void; onAchievements: () => void; onSettings: () => void }) {
@@ -405,7 +514,10 @@ function answerTime(value: string): string {
 
 function LatestAnswer({ answer, state, speaking, narrationStatus, onReplay }: { answer: PublicAnswer; state: PublicGameState; speaking: boolean; narrationStatus: NarrationStatus; onReplay: () => void }) {
   const newEyes = firstDiscovery(state, answer);
-  return <article className={`latest-answer answer-${answer.outcome.toLowerCase()}`}><div className="answer-emblem">{answer.displayAnswer.slice(0, 1)}</div><div className="answer-content"><div className="answer-kicker"><span>主持人 · 正式回答</span><time>{answerTime(answer.answeredAt)}</time></div><strong>{answer.displayAnswer}</strong><p>{answerExplanation(answer)}</p><div className="answer-feedback">{newEyes.length > 0 ? <span className="clue-hit">命中汤眼 · 新增 {newEyes.length} 条线索</span> : <span>已纳入推理记录</span>}</div></div><div className="answer-audio"><button className="text-button inline" onClick={onReplay}>↻ 回放回答</button><span>{speaking ? "正在朗读" : narrationStatus === "unavailable" ? "语音不可用 · 文字已显示" : narrationStatus === "muted" ? "旁白已静音" : narrationStatus === "paused" ? "朗读已暂停" : "系统语音"}</span></div></article>;
+  return <article className={`latest-answer answer-${answer.outcome.toLowerCase()}`}>
+    <div className="latest-question"><span>你 · 提问</span><p>{answer.question}</p></div>
+    <div className="verdict-block"><div className="verdict-meta"><span>主持人 · 正式裁决</span><button className="text-button inline" onClick={onReplay}>{speaking ? "Ⅱ 正在播报" : "↻ 重听回答"}</button></div><strong>{answer.displayAnswer}</strong><p>{answerExplanation(answer)}</p><div className="answer-feedback">{newEyes.length > 0 ? <span className="clue-hit">命中汤眼 · 新增 {newEyes.length} 条线索</span> : <span>{narrationStatus === "unavailable" ? "语音不可用 · 文字已显示" : narrationStatus === "muted" ? "旁白已静音 · 文字已显示" : narrationStatus === "paused" ? "播报已暂停" : "已纳入推理记录"}</span>}</div></div>
+  </article>;
 }
 
 function AnswerRecord({ answer, index, state, spoken, onReplay }: { answer: PublicAnswer; index: number; state: PublicGameState; spoken: boolean; onReplay: () => void }) {

@@ -1,9 +1,9 @@
 {
-  "startedAt": "2026-11-30T08:58:41.191Z",
-  "installer": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-安装包.exe",
-  "portable": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
-  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install",
-  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\profile",
+  "startedAt": "2026-11-30T10:49:50.251Z",
+  "installer": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-安装包.exe",
+  "portable": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-portable.exe",
+  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\install",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\profile",
   "checks": [
     {
       "name": "installer process exits successfully",
@@ -15,13 +15,13 @@
     {
       "name": "silent NSIS installation",
       "passed": true,
-      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install\\谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\install\\谜汤.exe"
     },
     {
       "name": "installed app creates an independent test save",
       "passed": true,
       "details": {
-        "gameId": "cfbf3ed7-cddb-422a-a24f-f880f55fd003",
+        "gameId": "c97eee99-37e4-420d-bc32-e72a003ababe",
         "puzzleId": "puz_tutorial_light",
         "hintStatus": 200
       }
@@ -52,7 +52,7 @@
     {
       "name": "NSIS uninstaller exists",
       "passed": true,
-      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install\\Uninstall 谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-PmHhc9\\install\\Uninstall 谜汤.exe"
     },
     {
       "name": "installer process exits successfully",
@@ -70,10 +70,14 @@
       "passed": true
     },
     {
+      "name": "portable automatically restores the retained save after uninstall",
+      "passed": true
+    },
+    {
       "name": "portable can resume save retained after uninstall",
       "passed": true,
       "details": {
-        "savedId": "cfbf3ed7-cddb-422a-a24f-f880f55fd003",
+        "savedId": "c97eee99-37e4-420d-bc32-e72a003ababe",
         "status": 200,
         "version": 1,
         "continueAvailable": true,
@@ -89,8 +93,8 @@
   ],
   "exceptions": [],
   "sha256": {
-    "installer": "73f06958b1b60eb855f364545999beaaccd0a49947837c386a7c377dfc2c287b",
-    "portable": "8058351c7de7c5a2ff7017c484add41eee65666599aea314d66cce674d0dc681"
+    "installer": "8a3d578038c52bfb0a7bc1b7b1346b062b08a8c51f385e7127f74e21ba177c52",
+    "portable": "5076ae143016126f68863872bfda539b3fa660b682c0af593a9e3d27c14bc4b3"
   },
   "passed": true
 }

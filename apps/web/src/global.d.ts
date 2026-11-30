@@ -1,3 +1,5 @@
+import type { SynthesizedSpeech } from "./speech.ts";
+
 export {};
 
 declare global {
@@ -5,7 +7,7 @@ declare global {
     mitangDesktop?: {
       getClientState(): Record<string, string>;
       setClientState(key: string, value: string): Promise<void>;
-      speak(text: string, options: { rate: number; volume: number; voice: string }): Promise<void>;
+      speak(text: string, options: { rate: number; volume: number; voice: string }): Promise<SynthesizedSpeech>;
       cancelSpeech(): Promise<void>;
       voices(): Promise<{ name: string; lang: string }[]>;
       getPlayerSession(): Promise<string | null>;
