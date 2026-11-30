@@ -94,7 +94,14 @@ async function writeClientState(key: string, value: string): Promise<void> {
   const filePath = clientStateFile();
   const temporary = `${filePath}.tmp`;
   await writeFile(temporary, JSON.stringify(state), "utf8");
-  await rename(temporary, filePath);
+  for (let attempt = 0; ; attempt += 1) {
+    try { await rename(temporary, filePath); break; }
+    catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code !== "EBUSY" && code !== "EPERM") || attempt >= 4) throw error;
+      await new Promise((resolveRetry) => setTimeout(resolveRetry, 100 * (attempt + 1)));
+    }
+  }
 }
 
 function registerIpc(): void {

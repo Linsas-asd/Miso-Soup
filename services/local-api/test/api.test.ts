@@ -7,6 +7,7 @@ import { createLocalApi, type LocalApiOptions } from "../src/server.ts";
 import { FileCommandRepository, FileGameRepository } from "../src/persistence.ts";
 import { builtInPuzzles } from "../src/builtin-puzzles.ts";
 import { samplePuzzle } from "../../../packages/domain/src/index.ts";
+import type { GameState } from "../../../packages/domain/src/game.ts";
 
 async function withServer(run: (base: string) => Promise<void>, options: LocalApiOptions = {}): Promise<void> {
   const api = createLocalApi(options);
@@ -130,6 +131,41 @@ test("a committed command is recovered when a crash leaves the game snapshot beh
     }, { games: new FileGameRepository(games, new FileCommandRepository(commands)), commands: new FileCommandRepository(commands) });
     const saved = JSON.parse(await readFile(games, "utf8")) as { value: { version: number } }[];
     assert.equal(saved[0]?.value.version, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a failed game snapshot write is repaired before an idempotent retry", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "turtle-soup-write-recovery-test-"));
+  const gamesPath = join(directory, "games.json");
+  const commandsPath = join(directory, "commands.json");
+  const commands = new FileCommandRepository(commandsPath);
+  class FailNextSnapshot extends FileGameRepository {
+    failNext = false;
+    override async put(state: GameState): Promise<void> {
+      if (this.failNext) { this.failNext = false; throw new Error("simulated snapshot write failure"); }
+      await super.put(state);
+    }
+  }
+  try {
+    const games = new FailNextSnapshot(gamesPath, commands);
+    let gameId = "";
+    const payload = commandBody({ type: "REQUEST_HINT" }, 0, "retry_after_write_failure");
+    await withServer(async (base) => {
+      const game = await createGame(base);
+      gameId = game.id;
+      games.failNext = true;
+      const failed = await request(base, `/api/games/${game.id}/commands`, { method: "POST", body: payload });
+      assert.equal(failed.status, 500);
+      const retry = await request(base, `/api/games/${game.id}/commands`, { method: "POST", body: payload });
+      await expectStatus(retry, 200);
+      assert.equal((await retry.json() as { data: { duplicate: boolean; state: { version: number } } }).data.duplicate, true);
+      const state = await request(base, `/api/games/${game.id}`);
+      const body = await state.json() as { data: { state: { version: number } } };
+      assert.equal(body.data.state.version, 1);
+    }, { games, commands });
+    assert.ok(gameId);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

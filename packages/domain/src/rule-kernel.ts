@@ -116,6 +116,7 @@ export class RuleKernel {
     const stored = await this.commands.get(command.commandId);
     if (stored) {
       if (stored.gameId !== command.gameId || stored.actorId !== command.actorId || stored.requestHash !== requestHash) throw new DomainError("IDEMPOTENCY_CONFLICT", "commandId was reused with different content");
+      await this.games.get(command.gameId);
       return { ...stored.result, duplicate: true };
     }
     const existing = await this.games.get(command.gameId);

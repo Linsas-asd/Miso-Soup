@@ -91,20 +91,16 @@ function isStoredCommand(value: unknown): value is StoredCommand {
 }
 
 export class FileGameRepository extends JsonFileRepository<GameState> implements GameRepository {
-  private recovery?: Promise<void>;
   private readonly commands?: FileCommandRepository;
 
   constructor(filePath: string, commands?: FileCommandRepository) { super(filePath, isGameState); this.commands = commands; }
 
-  private recoverPendingCommands(): Promise<void> {
-    this.recovery ??= (async () => {
-      const pending = await this.commands?.committedStates() ?? [];
-      for (const state of pending) {
-        const current = await this.read(state.gameId);
-        if (!current || current.version < state.version) await this.write(state.gameId, state);
-      }
-    })().catch((error: unknown) => { this.recovery = undefined; throw error; });
-    return this.recovery;
+  private async recoverPendingCommands(): Promise<void> {
+    const pending = await this.commands?.committedStates() ?? [];
+    for (const state of pending) {
+      const current = await this.read(state.gameId);
+      if (!current || current.version < state.version) await this.write(state.gameId, state);
+    }
   }
 
   async get(gameId: string): Promise<GameState | undefined> { await this.recoverPendingCommands(); return this.read(gameId); }

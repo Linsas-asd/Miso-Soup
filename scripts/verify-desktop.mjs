@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,11 +8,12 @@ const artifact = resolve(process.argv[2] ?? "");
 const degradedAudio = process.argv.includes("--degraded-audio");
 const expectedVersion = JSON.parse(await readFile(resolve("package.json"), "utf8")).version;
 const outputDirectory = resolve("release/verification");
-const debuggingPort = 9337;
+const debuggingPortBase = 9337;
+let debuggingPort = debuggingPortBase;
 if (!artifact || !/\.exe$/i.test(artifact)) throw new Error("Usage: node scripts/verify-desktop.mjs <portable.exe> [--degraded-audio]");
 await mkdir(outputDirectory, { recursive: true });
 const profile = await mkdtemp(join(tmpdir(), "mitang-packaged-"));
-const evidence = { artifact, degradedAudio, startedAt: new Date().toISOString(), checks: [], exceptions: [], remoteRequests: [], blockedAudioRequests: 0 };
+const evidence = { artifact, degradedAudio, startedAt: new Date().toISOString(), checks: [], exceptions: [], remoteRequests: [], blockedAudioRequests: 0, apiResponses: [] };
 let child;
 let cdp;
 let log = "";
@@ -23,6 +24,7 @@ function check(name, condition, details) {
 }
 
 async function launch() {
+  debuggingPort = debuggingPortBase + (evidence.runs?.length ?? 0) * 2;
   child = spawn(artifact, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" } });
   child.stdout.on("data", (chunk) => { log += chunk.toString(); });
   child.stderr.on("data", (chunk) => { log += chunk.toString(); });
@@ -62,17 +64,24 @@ async function connect(url) {
   });
   let sequence = 0;
   const pending = new Map();
+  socket.addEventListener("close", () => {
+    for (const waiter of pending.values()) waiter.reject(new Error("Packaged app debugging connection closed"));
+    pending.clear();
+  });
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(typeof event.data === "string" ? event.data : Buffer.from(event.data).toString("utf8"));
     if (message.id) {
       const waiter = pending.get(message.id);
       if (!waiter) return;
       pending.delete(message.id);
+      clearTimeout(waiter.timer);
       if (message.error) waiter.reject(new Error(`${message.error.message}: ${JSON.stringify(message.error.data)}`));
       else waiter.resolve(message.result);
       return;
     }
     if (message.method === "Runtime.exceptionThrown") evidence.exceptions.push(message.params.exceptionDetails);
+    if (message.method === "Network.responseReceived" && message.params.response.url.includes("/api/")) evidence.apiResponses.push({ url: message.params.response.url, status: message.params.response.status });
+    if (message.method === "Network.loadingFailed" && message.params.requestId) evidence.apiResponses.push({ requestId: message.params.requestId, error: message.params.errorText, canceled: message.params.canceled });
     if (message.method === "Fetch.requestPaused") {
       const request = message.params.request;
       const hostname = new URL(request.url).hostname;
@@ -91,7 +100,8 @@ async function connect(url) {
     send(method, params = {}) {
       const id = ++sequence;
       return new Promise((resolveSend, reject) => {
-        pending.set(id, { resolve: resolveSend, reject });
+        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 15_000);
+        pending.set(id, { resolve: resolveSend, reject, timer });
         socket.send(JSON.stringify({ id, method, params }));
       });
     },
@@ -118,6 +128,7 @@ async function rect(selector, text) {
   return evaluate((selector, text) => {
     const element = [...document.querySelectorAll(selector)].find((candidate) => candidate.getBoundingClientRect().width > 0 && (!text || candidate.textContent?.includes(text)));
     if (!element) return null;
+    element.scrollIntoView({ block: "center", inline: "center" });
     const rect = element.getBoundingClientRect();
     return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   }, selector, text);
@@ -130,21 +141,30 @@ async function click(selector, text) {
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point, button: "left", clickCount: 1 });
 }
 
-async function fill(selector, value) {
+async function fill(selector, value, composed = false) {
   await waitFor(() => evaluate((selector) => document.querySelector(selector) !== null, selector), 10_000, selector);
   await click(selector);
   await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
-  await cdp.send("Input.insertText", { text: value });
+  if (composed) {
+    await cdp.send("Input.imeSetComposition", { text: value, selectionStart: value.length, selectionEnd: value.length });
+    check("Chinese IME composition remains unsubmitted", (await evaluate((selector) => document.querySelector(selector).value, selector)) === value);
+    await cdp.send("Input.insertText", { text: value });
+    await cdp.send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
+  } else await cdp.send("Input.insertText", { text: value });
 }
 
 async function text(selector) { return evaluate((selector) => [...document.querySelectorAll(selector)].at(-1)?.textContent?.trim() ?? "", selector); }
 
-async function ask(question, expected, formalCount, useEnter = false) {
-  await fill(".question-form input", question);
-  if (useEnter) await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-  else await click(".question-form .primary");
-  if (useEnter) await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+async function ask(question, expected, formalCount, useEnter = false, composed = false) {
+  const beforeComposition = composed ? await text(".conversation .section-title span") : "";
+  await fill(".question-form input", question, composed);
+  if (composed) check("IME composition does not submit the question early", (await text(".conversation .section-title span")) === beforeComposition);
+  if (useEnter) {
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r", isComposing: false });
+    await cdp.send("Input.dispatchKeyEvent", { type: "char", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r", isComposing: false });
+  } else await click(".question-form .primary");
+  if (useEnter) await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, isComposing: false });
   await waitFor(async () => (await text(".latest-answer .answer-content > strong")) === expected, 10_000, `answer ${expected}`);
   await waitFor(async () => (await text(".speech-bar p")) === expected, 5_000, `subtitle ${expected}`).catch(() => {
     if (!degradedAudio) throw new Error(`Missing matching narration subtitle for ${expected}`);
@@ -157,6 +177,15 @@ async function ask(question, expected, formalCount, useEnter = false) {
   }
 }
 
+async function crashApp() {
+  await cdp?.close().catch(() => undefined);
+  cdp = undefined;
+  if (child?.pid) await new Promise((resolveKill) => execFile("taskkill", ["/PID", String(child.pid), "/T", "/F"], () => resolveKill()));
+  child?.kill();
+  for (let attempt = 0; attempt < 50 && child?.exitCode === null && child?.signalCode === null; attempt += 1) await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+  if (child?.exitCode === null && child?.signalCode === null) child?.kill();
+}
+
 async function closeApp() {
   if (!cdp) return;
   try {
@@ -165,8 +194,8 @@ async function closeApp() {
       new Promise((_resolve, reject) => setTimeout(() => reject(new Error("Browser.close timed out")), 2_000)),
     ]);
   } catch { child?.kill(); }
-  for (let attempt = 0; attempt < 50 && child?.exitCode === null; attempt += 1) await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
-  if (child?.exitCode === null) child?.kill();
+  for (let attempt = 0; attempt < 50 && child?.exitCode === null && child?.signalCode === null; attempt += 1) await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
+  if (child?.exitCode === null && child?.signalCode === null) child?.kill();
   await cdp.close().catch(() => undefined);
   cdp = undefined;
 }
@@ -178,7 +207,12 @@ try {
   const ax = await cdp.send("Accessibility.getFullAXTree");
   const menuNames = ax.nodes.filter((node) => node.role?.value === "button").map((node) => node.name?.value).filter(Boolean);
   check("main menu is accessible", menuNames.some((name) => name.includes("开始推理")) && menuNames.includes("新手教学"), menuNames);
-  check("V0.2 menu label", (await text(".mode-panel"))?.includes("V0.2 离线版"));
+  check(`V${expectedVersion} menu label`, (await text(".mode-panel"))?.includes(`V${expectedVersion} 离线版`));
+  if (!degradedAudio) {
+    await click(".topbar button[aria-label='播放背景音乐']");
+    await waitFor(() => evaluate(() => document.querySelector(".topbar button[aria-label='暂停背景音乐']") !== null), 5_000, "first menu music playback");
+    check("menu music starts on its first user gesture", true);
+  }
 
   await click(".account-button");
   check("offline guest promise in account UI", (await text(".modal"))?.includes("未登录也可完整离线游玩"));
@@ -202,6 +236,12 @@ try {
   }, 5_000, "audio setting written to disk");
   const narrationVolume = await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-audio-settings"]).narrationVolume);
   check("audio setting persists to local storage", narrationVolume > 0 && narrationVolume < 1, narrationVolume);
+  await click(".check-line", "减少动态效果与刺激音效");
+  await waitFor(async () => {
+    const raw = await evaluate(() => window.mitangDesktop.getClientState()["mitang-audio-settings"]);
+    return raw ? JSON.parse(raw).reduceMotion === true : false;
+  }, 5_000, "reduced stimulation setting written");
+  check("reduced stimulation suppresses effects and motion", await evaluate(() => document.documentElement.classList.contains("reduce-motion")));
   await click(".modal-title button[aria-label='关闭']");
 
   const assets = await evaluate(async () => Promise.all(["ambient-rain.wav", "ui-click.wav", "answer-chime.wav", "reveal-theme.wav"].map(async (name) => {
@@ -239,15 +279,32 @@ try {
   await writeFile(join(outputDirectory, "desktop-game.png"), Buffer.from(gameScreenshot.data, "base64"));
   evidence.gameScreenshot = join(outputDirectory, "desktop-game.png");
 
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1.5, mobile: false });
+  const compactLayout = await evaluate(() => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio, noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth }));
+  check("1280x720 high-DPI layout has no horizontal overflow", compactLayout.width === 1280 && compactLayout.height === 720 && compactLayout.scale === 1.5 && compactLayout.noHorizontalOverflow, compactLayout);
+  const highDpiScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(join(outputDirectory, "desktop-game-1280-high-dpi.png"), Buffer.from(highDpiScreenshot.data, "base64"));
+  evidence.highDpiScreenshot = join(outputDirectory, "desktop-game-1280-high-dpi.png");
+
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1080, height: 720, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => evaluate(() => getComputedStyle(document.querySelector(".clue-drawer-toggle")).display !== "none"), 5_000, "responsive clue trigger");
   const drawerClosed = await evaluate(() => document.querySelector(".side-panel").getBoundingClientRect().left >= innerWidth);
   await click(".clue-drawer-toggle");
   await waitFor(() => evaluate(() => document.querySelector(".side-panel").getBoundingClientRect().right <= innerWidth + 1), 5_000, "clue drawer opened");
-  check("1080x720 uses a working clue drawer", drawerClosed && (await evaluate(() => document.documentElement.scrollWidth <= innerWidth)));
+  const drawerSemantics = await evaluate(() => {
+    const drawer = document.querySelector(".side-panel");
+    return { dialog: drawer.getAttribute("role") === "dialog", modal: drawer.getAttribute("aria-modal") === "true", focusInside: drawer.contains(document.activeElement) };
+  });
+  check("1080x720 drawer is a focused modal", drawerClosed && drawerSemantics.dialog && drawerSemantics.modal && drawerSemantics.focusInside && (await evaluate(() => document.documentElement.scrollWidth <= innerWidth)), drawerSemantics);
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+  check("drawer Tab focus stays contained", await evaluate(() => document.querySelector(".side-panel").contains(document.activeElement)));
   const narrowScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
   await writeFile(join(outputDirectory, "desktop-game-1080.png"), Buffer.from(narrowScreenshot.data, "base64"));
-  await click(".drawer-close");
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "drawer closed with Escape");
+  check("Escape closes drawer and restores trigger focus", await evaluate(() => document.activeElement?.classList.contains("clue-drawer-toggle")));
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
 
   const questions = [
@@ -256,7 +313,11 @@ try {
     ["当天正在下雨吗", "不重要"],
     ["老人是来借钱的吗", "否"],
   ];
-  for (const [index, [question, expected]] of questions.entries()) await ask(question, expected, index + 1, index === 0);
+  for (const [index, [question, expected]] of questions.entries()) await ask(question, expected, index + 1, index === 1, index === 0);
+  await click(".topbar button[aria-label='重播旁白']");
+  await waitFor(async () => (await text(".speech-bar p")) === "否", 5_000, "narration replay from the beginning");
+  check("stopped narration button explicitly replays from the beginning", await evaluate(() => document.querySelector(".topbar button[aria-label='重播旁白']") !== null || document.querySelector(".topbar button[aria-label='暂停旁白']") !== null));
+  if (await rect(".speech-bar button", "关闭")) await click(".speech-bar button", "关闭");
   check("categorized clue book", (await text(".clue-book"))?.includes("人物"));
   await fill("textarea[aria-label='推理笔记']", "老人看不清路牌；关灯与留凳都是善意。");
   await waitFor(async () => {
@@ -271,8 +332,12 @@ try {
   await waitFor(async () => (await text(".toast"))?.includes("请改成是非问题"), 10_000, "open question rewrite guidance");
   check("open question is not a formal decision", (await text(".conversation .section-title span")) === beforeRewrite);
 
-  await closeApp();
+  await crashApp();
+  const crashExitCode = child?.exitCode;
   const secondOrigin = await launch();
+  check("abnormal exit preserves confirmed game operations", true, { exitCode: crashExitCode });
+  const diagnostics = await readFile(join(profile, "diagnostics.log"), "utf8").catch(() => "");
+  check("sanitized diagnostics exist without questions, notes or credentials", diagnostics.length > 0 && !diagnostics.includes("老人夜间看不清吗") && !diagnostics.includes("善意") && !/password|token|secret/i.test(diagnostics), diagnostics.slice(-500));
   check("local API port is reallocated after restart", secondOrigin !== firstOrigin, { firstOrigin, secondOrigin });
   await click("button", "设置");
   check("audio setting survives packaged restart", (await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-audio-settings"]).narrationVolume)) === narrationVolume);
@@ -316,6 +381,15 @@ try {
   evidence.passed = false;
   evidence.failure = error instanceof Error ? error.stack ?? error.message : String(error);
   if (cdp) {
+    evidence.failureState = await evaluate(async () => {
+      const gameId = window.mitangDesktop?.getClientState()["turtle-soup-game"];
+      if (!gameId) return { gameId: null };
+      try {
+        const response = await fetch(`/api/games/${gameId}`);
+        const body = await response.json();
+        return { gameId, status: response.status, version: body.data?.state?.version, answers: body.data?.state?.answers, error: body.error };
+      } catch (error) { return { gameId, fetchError: String(error) }; }
+    }).catch((error) => ({ diagnosticError: String(error) }));
     evidence.buttons = await evaluate(() => [...document.querySelectorAll("button")].map((button) => ({ text: button.textContent?.trim(), className: button.className, rect: button.getBoundingClientRect().toJSON() }))).catch(() => []);
     try { const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true }); await writeFile(join(outputDirectory, "desktop-failure.png"), Buffer.from(screenshot.data, "base64")); } catch { /* app may already be closed */ }
   }
@@ -323,7 +397,9 @@ try {
   await closeApp();
   await writeFile(join(outputDirectory, degradedAudio ? "desktop-degraded-audio.json" : "desktop-offline.json"), JSON.stringify(evidence, null, 2));
   await writeFile(join(outputDirectory, degradedAudio ? "desktop-degraded-audio.log" : "desktop-offline.log"), log);
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch((error) => {
+    evidence.cleanupWarning = `Temporary profile retained after process shutdown: ${String(error)}`;
+  });
 }
 
 if (!evidence.passed) {

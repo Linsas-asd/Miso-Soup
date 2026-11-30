@@ -1,0 +1,391 @@
+{
+  "artifact": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
+  "degradedAudio": true,
+  "startedAt": "2026-11-30T07:56:39.453Z",
+  "checks": [
+    {
+      "name": "packaged executable launched",
+      "passed": true
+    },
+    {
+      "name": "local API uses a dynamic loopback origin",
+      "passed": true,
+      "details": "http://127.0.0.1:59345"
+    },
+    {
+      "name": "main menu is accessible",
+      "passed": true,
+      "details": [
+        "返回主菜单",
+        "播放背景音乐",
+        "设置",
+        "账户菜单",
+        "开始推理 →",
+        "继续上局",
+        "新手教学",
+        "独 单人推理 本地题库 · 规则主持 · 自动存档 已启用",
+        "多 多人联机 尚需房间服务与同步协议 尚未启用",
+        "在 在线 AI 主持 尚需模型适配与安全裁决 尚未启用",
+        "语 语音游玩 尚需语音识别适配 尚未启用",
+        "创 创意工坊 尚需 UGC 审核与版本管理 尚未启用"
+      ]
+    },
+    {
+      "name": "V0.2.1 menu label",
+      "passed": true
+    },
+    {
+      "name": "offline guest promise in account UI",
+      "passed": true
+    },
+    {
+      "name": "independent audio and speech controls",
+      "passed": true,
+      "details": [
+        "背景音乐28%",
+        "提示音效45%",
+        "旁白音量85%",
+        "语速1.0×",
+        "字号16px"
+      ]
+    },
+    {
+      "name": "audio setting persists to local storage",
+      "passed": true,
+      "details": 0.75
+    },
+    {
+      "name": "reduced stimulation suppresses effects and motion",
+      "passed": true
+    },
+    {
+      "name": "offline audio requests fail in degraded mode",
+      "passed": true,
+      "details": [
+        {
+          "name": "ambient-rain.wav",
+          "ok": false,
+          "bytes": 0
+        },
+        {
+          "name": "ui-click.wav",
+          "ok": false,
+          "bytes": 0
+        },
+        {
+          "name": "answer-chime.wav",
+          "ok": false,
+          "bytes": 0
+        },
+        {
+          "name": "reveal-theme.wav",
+          "ok": false,
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "solo is unlimited",
+      "passed": true
+    },
+    {
+      "name": "1440 desktop three-column layout",
+      "passed": true,
+      "details": {
+        "topbarHeight": 72,
+        "railWidth": 76,
+        "panelWidth": 296,
+        "noHorizontalOverflow": true,
+        "mainScrollable": true
+      }
+    },
+    {
+      "name": "central reasoning stage scrolls independently",
+      "passed": true
+    },
+    {
+      "name": "1280x720 high-DPI layout has no horizontal overflow",
+      "passed": true,
+      "details": {
+        "width": 1280,
+        "height": 720,
+        "scale": 1.5,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "1080x720 drawer is a focused modal",
+      "passed": true,
+      "details": {
+        "dialog": true,
+        "modal": true,
+        "focusInside": true
+      }
+    },
+    {
+      "name": "drawer Tab focus stays contained",
+      "passed": true
+    },
+    {
+      "name": "Escape closes drawer and restores trigger focus",
+      "passed": true
+    },
+    {
+      "name": "Chinese IME composition remains unsubmitted",
+      "passed": true
+    },
+    {
+      "name": "IME composition does not submit the question early",
+      "passed": true
+    },
+    {
+      "name": "formal answer 是",
+      "passed": true,
+      "details": {
+        "question": "老人夜间看不清吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 无法判断",
+      "passed": true,
+      "details": {
+        "question": "最后一盏灯是红色的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": true
+      }
+    },
+    {
+      "name": "formal answer 不重要",
+      "passed": true,
+      "details": {
+        "question": "当天正在下雨吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 否",
+      "passed": true,
+      "details": {
+        "question": "老人是来借钱的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "stopped narration button explicitly replays from the beginning",
+      "passed": true
+    },
+    {
+      "name": "categorized clue book",
+      "passed": true
+    },
+    {
+      "name": "reasoning notes saved locally",
+      "passed": true
+    },
+    {
+      "name": "open question is not a formal decision",
+      "passed": true
+    },
+    {
+      "name": "abnormal exit preserves confirmed game operations",
+      "passed": true,
+      "details": {
+        "exitCode": 1
+      }
+    },
+    {
+      "name": "sanitized diagnostics exist without questions, notes or credentials",
+      "passed": true,
+      "details": "{\"at\":\"2026-11-30T07:56:48.295Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":59345,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-yE8jK0\\\\save\"}\n{\"at\":\"2026-11-30T07:57:00.500Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":50085,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-yE8jK0\\\\save\"}\n"
+    },
+    {
+      "name": "local API port is reallocated after restart",
+      "passed": true,
+      "details": {
+        "firstOrigin": "http://127.0.0.1:59345",
+        "secondOrigin": "http://127.0.0.1:50085"
+      }
+    },
+    {
+      "name": "audio setting survives packaged restart",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores formal history",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores notes",
+      "passed": true
+    },
+    {
+      "name": "missing audio does not block game completion",
+      "passed": true
+    },
+    {
+      "name": "no uncaught renderer exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "offline guest made no remote requests",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "audio failures were actually exercised",
+      "passed": true,
+      "details": 14
+    }
+  ],
+  "exceptions": [],
+  "remoteRequests": [],
+  "blockedAudioRequests": 14,
+  "apiResponses": [
+    {
+      "requestId": "49000.5",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.6",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.7",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.8",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.9",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/health",
+      "status": 200
+    },
+    {
+      "requestId": "49000.12",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.13",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.14",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49000.15",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games",
+      "status": 201
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:59345/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 400
+    },
+    {
+      "requestId": "34320.5",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "34320.6",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "34320.7",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "34320.8",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "34320.9",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:50085/api/games/6bdb4089-7ff9-4121-a0f7-d0b67f4463af/reveal",
+      "status": 200
+    }
+  ],
+  "runs": [
+    {
+      "url": "http://127.0.0.1:59345"
+    },
+    {
+      "url": "http://127.0.0.1:50085"
+    }
+  ],
+  "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-game.png",
+  "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-game-1280-high-dpi.png",
+  "passed": true
+}

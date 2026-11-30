@@ -1,0 +1,120 @@
+
+> turtle-soup-desktop@0.2.1 test
+> npm run core:test && npm run api:test && npm run player:test && npm run admin:test
+
+
+> turtle-soup-desktop@0.2.1 core:test
+> node --test packages/domain/test/*.test.ts
+
+✔ published sample passes strict schema and reference validation (2.0576ms)
+✔ schema rejects red content without adult rating (0.7247ms)
+✔ schema rejects ambiguous question mappings and dangling facts (0.6187ms)
+✔ fact graph finds causal paths and rejects unknown facts (0.926ms)
+✔ question validator distinguishes open and compound questions (0.872ms)
+✔ solo flow answers, reveals hints, scores and wins (3.879ms)
+✔ duplicate command is idempotent and stale command is rejected (0.6741ms)
+✔ unknown questions rephrase without consuming the turn (0.9296ms)
+✔ multiplayer enforces turn order and minimum players (1.9067ms)
+✔ human host answers only pending questions with valid evidence (1.0978ms)
+✔ strict majority ends game and host handover is explicit (1.4861ms)
+✔ concurrent commands with same version admit exactly one (0.4016ms)
+✔ paused game rejects gameplay until host handover (0.9353ms)
+✔ question normalization removes punctuation and case (0.0735ms)
+✔ V0.2 vocabulary is fixed and PARTIAL is rejected by the new schema (6.7852ms)
+✔ legacy PARTIAL history is preserved but never counted as a V0.2 formal decision (0.1664ms)
+✔ all seven built-in puzzles pass publication validation and carry regression cases (1.0662ms)
+✔ every built-in policy example returns its declared formal answer (6.0543ms)
+✔ built-in hint ladders are reachable and canonical solutions pass while surfaces do not (0.6413ms)
+✔ V0.2.1 fixes lock direction and reviewed narrative contradictions (0.7263ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 146.637
+
+> turtle-soup-desktop@0.2.1 api:test
+> node --test services/local-api/test/*.test.ts
+
+✔ health and public puzzle endpoints expose the catalog without hidden content (44.7478ms)
+✔ solo command flow reaches reveal and returns review only after reveal (23.8791ms)
+✔ second puzzle is selectable and playable through the same rules API (13.2058ms)
+✔ stale commands conflict and exact retries remain idempotent (7.3936ms)
+✔ a committed command is recovered when a crash leaves the game snapshot behind (44.1063ms)
+{"traceId":"9cf22020-973d-41e6-8b32-162cd4d62d09","error":"simulated snapshot write failure"}
+✔ a failed game snapshot write is repaired before an idempotent retry (16.3339ms)
+✔ API rejects host-only commands, invalid JSON and disallowed origins (6.7872ms)
+✔ game and command repositories persist across API restarts (28.3689ms)
+✔ save keeps a previous valid backup and refuses to overwrite corruption (32.2084ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 349.776
+
+> turtle-soup-desktop@0.2.1 player:test
+> node --test services/player-api/test/*.test.ts
+
+✔ register, normalize email, verify, login, me, logout and bearer revocation (146.8098ms)
+✔ nickname is an optional safe display field and privileged fields remain forbidden (33.2941ms)
+✔ registration enforces 12–128 character new passwords (57.5255ms)
+✔ legacy weak passwords can log in and change current password, but all new passwords are strong (164.7873ms)
+✔ password change revokes all sessions and reset revokes sessions once (202.1609ms)
+✔ verification and reset tokens are single-use, expire after 30 minutes, and lock after five errors (74.1816ms)
+✔ send cooldown and login/reset IP+email rate limits (81.4478ms)
+✔ generic registration/reset/login responses do not enumerate accounts and admin routes are 404 (74.926ms)
+✔ strict CORS allows exact origin, rejects others and handles preflight (4.4405ms)
+✔ mail unconfigured returns uniform 503 after consistent registration, without logging secrets (46.1645ms)
+✔ published catalog, notes, stats, health and JSON persistence (97.2936ms)
+✔ Argon2 salts are random and timingSafeEqual rejects tampering (62.1366ms)
+✔ HTTP email provider sends webhook payload and maps failures safely (1.0645ms)
+✔ concurrent token use succeeds exactly once (29.4221ms)
+✔ file catalog strictly parses schemaVersion=1 and exposes only PublicPuzzle fields (26.2675ms)
+✔ standalone entry fails without secret and serves health on configured loopback port (289.3716ms)
+✔ SMTP adapter clearly reports missing optional nodemailer (1.0483ms)
+✔ missing or weak session secret fails clearly (0.1477ms)
+{"traceId":"61094c89-d6ca-4937-ad02-b9d9cbd7f351","operation":"POST /api/auth/register","result":"success"}
+{"traceId":"05d62f6e-3a4d-478d-ab74-a6d0de2d2625","operation":"POST /api/auth/verify","result":"success"}
+{"traceId":"9768420c-810b-4746-bc3d-ac6f51b1abd6","operation":"POST /api/auth/login","result":"success"}
+{"traceId":"32140354-236c-4ec9-bb28-875397d9475c","operation":"GET unknown","result":"error"}
+{"traceId":"831890b5-247c-403e-83a1-4957ff6cbb92","operation":"GET /api/me","result":"error"}
+{"traceId":"ac53e96e-c7d5-4911-9c4d-2d8069b8ac84","operation":"GET /api/me","result":"success"}
+✔ player and admin processes reject each other's routes and real session tokens (153.3581ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1551.3625
+
+> turtle-soup-desktop@0.2.1 admin:test
+> node --test services/admin-api/test/*.test.ts
+
+✔ missing deployment admin configuration fails startup and no implicit administrator exists (43.3031ms)
+✔ admin secrets require 32 bytes, cannot reuse the player secret, and default paths are aligned (0.6941ms)
+✔ admin Argon2id startup and verification reject weak parameters, salts and tags (24.0495ms)
+✔ deployment administrator logs in independently and bearer sessions can log out (58.8139ms)
+✔ administrator login is rate limited without exposing account existence (118.6106ms)
+✔ player-audience and arbitrary player tokens are rejected by admin API (5.1545ms)
+✔ critical writes require the exact confirmation header and a reason (33.5311ms)
+✔ published-puzzles.json contains only current PUBLISHED public projections (96.6745ms)
+✔ successful puzzle operations write independent secret-free audit records (34.5833ms)
+✔ unknown routes outside and inside the admin namespace return 404 (5.0767ms)
+✔ CORS permits only configured origins and preflights required admin headers (32.4055ms)
+✔ player directory is read-only and missing player files produce an empty list (36.0564ms)
+✔ independent default-path processes share real players and safe published puzzles (499.0704ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 679.235

@@ -1,0 +1,96 @@
+{
+  "startedAt": "2026-11-30T08:05:28.354Z",
+  "installer": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-安装包.exe",
+  "portable": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
+  "installDirectory": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install",
+  "profile": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\profile",
+  "checks": [
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "silent NSIS installation",
+      "passed": true,
+      "details": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install\\谜汤.exe"
+    },
+    {
+      "name": "installed app creates an independent test save",
+      "passed": true,
+      "details": {
+        "gameId": "187e6654-ca83-43b8-a068-beedda1c7b72",
+        "puzzleId": "puz_tutorial_light",
+        "hintStatus": 200
+      }
+    },
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "same-version NSIS reinstall completes",
+      "passed": true
+    },
+    {
+      "name": "reinstall preserves game operations and local notes",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "version": 1,
+        "hints": 1,
+        "notes": {
+          "puz_tutorial_light": "NSIS 覆盖安装与卸载保留测试"
+        }
+      }
+    },
+    {
+      "name": "NSIS uninstaller exists",
+      "passed": true,
+      "details": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install\\Uninstall 谜汤.exe"
+    },
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "silent NSIS uninstall removes application files",
+      "passed": true
+    },
+    {
+      "name": "uninstall retains external test save",
+      "passed": true
+    },
+    {
+      "name": "portable can resume save retained after uninstall",
+      "passed": true,
+      "details": {
+        "savedId": "187e6654-ca83-43b8-a068-beedda1c7b72",
+        "status": 200,
+        "version": 1,
+        "continueAvailable": true,
+        "restoredNote": "NSIS 覆盖安装与卸载保留测试",
+        "noteAfterUninstall": "NSIS 覆盖安装与卸载保留测试"
+      }
+    },
+    {
+      "name": "no renderer exceptions during NSIS lifecycle",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "sha256": {
+    "installer": "dd91db669c285f51e71200535524a2cb5f5df53981ee9992db93d518eec31731",
+    "portable": "a4f9a5abecaf7304daf72d88efc50d5de8b9fd39d327c4ade2c4ee321fb229a8"
+  },
+  "passed": true
+}

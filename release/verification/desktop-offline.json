@@ -1,0 +1,354 @@
+{
+  "artifact": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
+  "degradedAudio": false,
+  "startedAt": "2026-11-30T07:55:44.935Z",
+  "checks": [
+    {
+      "name": "packaged executable launched",
+      "passed": true
+    },
+    {
+      "name": "local API uses a dynamic loopback origin",
+      "passed": true,
+      "details": "http://127.0.0.1:58582"
+    },
+    {
+      "name": "main menu is accessible",
+      "passed": true,
+      "details": [
+        "返回主菜单",
+        "播放背景音乐",
+        "设置",
+        "账户菜单",
+        "开始推理 →",
+        "继续上局",
+        "新手教学",
+        "独 单人推理 本地题库 · 规则主持 · 自动存档 已启用",
+        "多 多人联机 尚需房间服务与同步协议 尚未启用",
+        "在 在线 AI 主持 尚需模型适配与安全裁决 尚未启用",
+        "语 语音游玩 尚需语音识别适配 尚未启用",
+        "创 创意工坊 尚需 UGC 审核与版本管理 尚未启用"
+      ]
+    },
+    {
+      "name": "V0.2.1 menu label",
+      "passed": true
+    },
+    {
+      "name": "menu music starts on its first user gesture",
+      "passed": true
+    },
+    {
+      "name": "offline guest promise in account UI",
+      "passed": true
+    },
+    {
+      "name": "independent audio and speech controls",
+      "passed": true,
+      "details": [
+        "背景音乐28%",
+        "提示音效45%",
+        "旁白音量85%",
+        "语速1.0×",
+        "字号16px"
+      ]
+    },
+    {
+      "name": "audio setting persists to local storage",
+      "passed": true,
+      "details": 0.75
+    },
+    {
+      "name": "reduced stimulation suppresses effects and motion",
+      "passed": true
+    },
+    {
+      "name": "packaged offline audio assets",
+      "passed": true,
+      "details": [
+        {
+          "name": "ambient-rain.wav",
+          "ok": true,
+          "bytes": 441044
+        },
+        {
+          "name": "ui-click.wav",
+          "ok": true,
+          "bytes": 7100
+        },
+        {
+          "name": "answer-chime.wav",
+          "ok": true,
+          "bytes": 22094
+        },
+        {
+          "name": "reveal-theme.wav",
+          "ok": true,
+          "bytes": 352844
+        }
+      ]
+    },
+    {
+      "name": "solo is unlimited",
+      "passed": true
+    },
+    {
+      "name": "opening surface narration subtitle",
+      "passed": true,
+      "details": {
+        "speechMayAlreadyHaveEnded": false
+      }
+    },
+    {
+      "name": "1440 desktop three-column layout",
+      "passed": true,
+      "details": {
+        "topbarHeight": 72,
+        "railWidth": 76,
+        "panelWidth": 296,
+        "noHorizontalOverflow": true,
+        "mainScrollable": true
+      }
+    },
+    {
+      "name": "central reasoning stage scrolls independently",
+      "passed": true
+    },
+    {
+      "name": "1280x720 high-DPI layout has no horizontal overflow",
+      "passed": true,
+      "details": {
+        "width": 1280,
+        "height": 720,
+        "scale": 1.5,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "1080x720 drawer is a focused modal",
+      "passed": true,
+      "details": {
+        "dialog": true,
+        "modal": true,
+        "focusInside": true
+      }
+    },
+    {
+      "name": "drawer Tab focus stays contained",
+      "passed": true
+    },
+    {
+      "name": "Escape closes drawer and restores trigger focus",
+      "passed": true
+    },
+    {
+      "name": "Chinese IME composition remains unsubmitted",
+      "passed": true
+    },
+    {
+      "name": "IME composition does not submit the question early",
+      "passed": true
+    },
+    {
+      "name": "formal answer 是",
+      "passed": true,
+      "details": {
+        "question": "老人夜间看不清吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 无法判断",
+      "passed": true,
+      "details": {
+        "question": "最后一盏灯是红色的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": true
+      }
+    },
+    {
+      "name": "formal answer 不重要",
+      "passed": true,
+      "details": {
+        "question": "当天正在下雨吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 否",
+      "passed": true,
+      "details": {
+        "question": "老人是来借钱的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "stopped narration button explicitly replays from the beginning",
+      "passed": true
+    },
+    {
+      "name": "categorized clue book",
+      "passed": true
+    },
+    {
+      "name": "reasoning notes saved locally",
+      "passed": true
+    },
+    {
+      "name": "open question is not a formal decision",
+      "passed": true
+    },
+    {
+      "name": "abnormal exit preserves confirmed game operations",
+      "passed": true,
+      "details": {
+        "exitCode": 1
+      }
+    },
+    {
+      "name": "sanitized diagnostics exist without questions, notes or credentials",
+      "passed": true,
+      "details": "{\"at\":\"2026-11-30T07:55:53.235Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":58582,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-LRLoyW\\\\save\"}\n{\"at\":\"2026-11-30T07:56:05.270Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":58995,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-LRLoyW\\\\save\"}\n"
+    },
+    {
+      "name": "local API port is reallocated after restart",
+      "passed": true,
+      "details": {
+        "firstOrigin": "http://127.0.0.1:58582",
+        "secondOrigin": "http://127.0.0.1:58995"
+      }
+    },
+    {
+      "name": "audio setting survives packaged restart",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores formal history",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores notes",
+      "passed": true
+    },
+    {
+      "name": "hint point deducted",
+      "passed": true
+    },
+    {
+      "name": "settlement statistics",
+      "passed": true,
+      "details": [
+        "4",
+        "1",
+        "0:13",
+        "否"
+      ]
+    },
+    {
+      "name": "full solution won",
+      "passed": true
+    },
+    {
+      "name": "key eye review present",
+      "passed": true
+    },
+    {
+      "name": "answer replay present",
+      "passed": true
+    },
+    {
+      "name": "no uncaught renderer exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "offline guest made no remote requests",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "remoteRequests": [],
+  "blockedAudioRequests": 0,
+  "apiResponses": [
+    {
+      "url": "http://127.0.0.1:58582/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games",
+      "status": 201
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 400
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/reveal",
+      "status": 200
+    }
+  ],
+  "runs": [
+    {
+      "url": "http://127.0.0.1:58582"
+    },
+    {
+      "url": "http://127.0.0.1:58995"
+    }
+  ],
+  "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-game.png",
+  "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-game-1280-high-dpi.png",
+  "screenshot": "E:\\海龟\\release\\verification\\desktop-reveal.png",
+  "passed": true
+}

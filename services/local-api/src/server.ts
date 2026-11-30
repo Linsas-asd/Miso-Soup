@@ -189,7 +189,7 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
       throw new DomainError("METHOD_NOT_ALLOWED", "Method not allowed", { status: 405 });
     } catch (error) {
       const domain = error instanceof DomainError ? error : undefined;
-      const status = domain?.details.status === 404 ? 404 : domain?.details.status === 405 ? 405 : domain?.code === "VERSION_CONFLICT" ? 409 : domain?.code === "PAYLOAD_TOO_LARGE" ? 413 : 400;
+      const status = domain ? domain.details.status === 404 ? 404 : domain.details.status === 405 ? 405 : domain?.code === "VERSION_CONFLICT" ? 409 : domain?.code === "PAYLOAD_TOO_LARGE" ? 413 : 400 : 500;
       if (!domain) console.error(JSON.stringify({ traceId, error: error instanceof Error ? error.message : String(error) }));
       return jsonResponse(status, { error: { code: domain?.code ?? "INTERNAL_ERROR", message: domain?.message ?? "Internal server error", ...(domain ? { details: domain.details } : {}) }, traceId });
     }

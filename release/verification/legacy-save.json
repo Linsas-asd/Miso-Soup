@@ -1,0 +1,36 @@
+{
+  "startedAt": "2026-11-30T08:09:05.991Z",
+  "legacyArtifact": "E:\\海龟\\release\\v02-ui-1\\谜汤-0.2.0-portable.exe",
+  "currentArtifact": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-Mg13WB",
+  "checks": [
+    {
+      "name": "V0.2 packaged app creates a real save",
+      "passed": true,
+      "details": {
+        "gameId": "84d011f2-6666-4051-a5b4-3bf038c54d43",
+        "puzzleId": "puz_tutorial_light",
+        "commandStatus": 200
+      }
+    },
+    {
+      "name": "V0.2.1 restores V0.2 game operations and notes",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "version": 1,
+        "answers": 1,
+        "note": "V0.2 独立测试笔记"
+      }
+    }
+  ],
+  "legacySave": {
+    "clientStatePath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-Mg13WB\\client-state.json",
+    "gamesPath": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-legacy-save-Mg13WB\\save\\games.json"
+  },
+  "sha256": {
+    "legacy": "1a1954b865a81098d4ec97976d329b118913c873d1fdb1f67147097f21492100",
+    "current": "a4f9a5abecaf7304daf72d88efc50d5de8b9fd39d327c4ade2c4ee321fb229a8"
+  },
+  "passed": true
+}

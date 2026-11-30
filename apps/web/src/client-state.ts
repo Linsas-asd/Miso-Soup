@@ -34,6 +34,7 @@ export function setClientValue(key: string, value: string): Promise<void> {
   queue = operation.catch(() => undefined);
   return operation.then(() => publish("saved"), (error: unknown) => {
     publish("error");
+    void window.mitangDesktop?.diagnostic("client_storage_write_failed", { error: error instanceof Error ? error.message : String(error) });
     throw error;
   });
 }

@@ -1,10 +1,12 @@
 {
   "name": "turtle-soup-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "main": "dist/desktop/main.mjs",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "assets": "node scripts/generate-assets.mjs",
     "dev": "node scripts/dev.ts",
@@ -24,29 +26,71 @@
     "test": "npm run core:test && npm run api:test && npm run player:test && npm run admin:test",
     "migrate:puzzles": "node scripts/migrate-puzzles.ts",
     "verify:desktop": "node scripts/verify-desktop.mjs",
+    "verify:nsis": "node scripts/verify-nsis.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": { "react": "19.3.1", "react-dom": "19.3.1" },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "devDependencies": {
-    "@types/node": "24.10.10", "@types/react": "19.3.3", "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0", "electron": "45.5.0", "electron-builder": "26.18.0",
-    "esbuild": "0.28.2", "typescript": "5.9.3", "vite": "8.4.0"
+    "@types/node": "24.10.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
   },
   "build": {
-    "appId": "com.mitang.turtle-soup", "productName": "谜汤", "asar": true,
-    "directories": { "output": "release" },
-    "files": ["dist/desktop/**/*", "dist/web/**/*", "package.json"],
-    "extraFiles": [{ "from": "apps/web/public/assets/LICENSE.txt", "to": "THIRD_PARTY_LICENSES.txt" }],
+    "appId": "com.mitang.turtle-soup",
+    "productName": "谜汤",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/desktop/**/*",
+      "dist/web/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "apps/web/public/assets/LICENSE.txt",
+        "to": "THIRD_PARTY_LICENSES.txt"
+      }
+    ],
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }, { "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "apps/web/public/assets/icon.ico",
       "artifactName": "谜汤-${version}-${arch}-${target}.${ext}"
     },
-    "portable": { "artifactName": "谜汤-${version}-portable.${ext}" },
+    "portable": {
+      "artifactName": "谜汤-${version}-portable.${ext}"
+    },
     "nsis": {
       "artifactName": "谜汤-${version}-安装包.${ext}",
-      "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "谜汤",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "谜汤",
       "uninstallDisplayName": "谜汤"
     }
   }
