@@ -236,6 +236,7 @@ export interface StoredCommand {
   actorId: string;
   requestHash: string;
   result: CommandResult;
+  state?: GameState;
 }
 
 export interface GameRepository {

@@ -41,6 +41,7 @@ export function App() {
   const [puzzles, setPuzzles] = useState<PuzzlePackage[]>([]);
   const [audit, setAudit] = useState<AdminAuditEntry[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [usersError, setUsersError] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [draftJson, setDraftJson] = useState(starter);
@@ -67,7 +68,14 @@ export function App() {
     if (!token) { setAdmin(null); return; }
     let active = true;
     setLoading(true);
-    Promise.all([adminApi.me(), adminApi.puzzles(), adminApi.audit(), adminApi.users()])
+    setUsersError("");
+    Promise.all([
+      adminApi.me(), adminApi.puzzles(), adminApi.audit(),
+      adminApi.users().catch((reason: unknown) => {
+        if (active) setUsersError(`玩家目录加载失败：${describeError(reason)}`);
+        return [] as AdminUser[];
+      }),
+    ])
       .then(([identity, puzzleList, auditList, userList]) => {
         if (!active) return;
         setAdmin(identity.admin);
@@ -207,7 +215,8 @@ export function App() {
 
         {tab === "users" && <section>
           <div className="section-heading"><div><h2>玩家目录</h2><p>只读投影，不返回密码哈希、玩家令牌或会话。</p></div><span className="count">{users.length} 位玩家</span></div>
-          <div className="table-wrap"><table><thead><tr><th>玩家</th><th>邮箱</th><th>验证</th><th>创建时间</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.displayName || user.id}</td><td>{user.email}</td><td>{user.emailVerified ? "已验证" : "未验证"}</td><td>{formatTime(user.createdAt)}</td></tr>)}</tbody></table>{!loading && users.length === 0 && <div className="empty">玩家文件不存在或目录为空。</div>}</div>
+          {usersError && <div className="message error" role="alert">{usersError}</div>}
+          <div className="table-wrap"><table><thead><tr><th>玩家</th><th>邮箱</th><th>验证</th><th>创建时间</th></tr></thead><tbody>{users.map((user) => <tr key={user.id}><td>{user.displayName || user.id}</td><td>{user.email}</td><td>{user.emailVerified ? "已验证" : "未验证"}</td><td>{formatTime(user.createdAt)}</td></tr>)}</tbody></table>{!loading && users.length === 0 && <div className="empty">{usersError ? "请检查玩家目录配置后重试。" : "玩家文件不存在或目录为空。"}</div>}</div>
         </section>}
       </main>
 

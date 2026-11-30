@@ -1,25 +1,23 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { argon2Sync } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import test from "node:test";
 import { samplePuzzle } from "../../../packages/domain/src/index.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 import { loadAdminConfig } from "../src/config.ts";
 import { FileAdminRepository, MemoryAdminRepository } from "../src/repository.ts";
 import { createAdminApi, type CreateAdminApiOptions } from "../src/server.ts";
+import { verifyAdminPassword } from "../src/auth.ts";
+import { hashPassword } from "../../player-api/src/password.ts";
 
 const SESSION_SECRET = "admin-test-session-secret-at-least-32-characters";
-const CONFIRMATION = "CONFIRM-ADMIN-TEST";
+const CONFIRMATION = "CONFIRM-ADMIN-TEST-AT-LEAST-32-BYTES";
 const PASSWORD = "correct horse battery staple";
+const PASSWORD_HASH = hashPassword(PASSWORD);
 
-function passwordHash(): string {
-  const salt = randomBytes(16);
-  const digest = argon2Sync("argon2id", { message: PASSWORD, nonce: salt, parallelism: 1, tagLength: 32, memory: 1024, passes: 2 });
-  return `$argon2id$v=19$m=1024,t=2,p=1$${salt.toString("base64")}$${digest.toString("base64")}`;
-}
+function passwordHash(): string { return PASSWORD_HASH; }
 
 function options(overrides: Partial<CreateAdminApiOptions> = {}): CreateAdminApiOptions {
   return {
@@ -112,6 +110,48 @@ test("missing deployment admin configuration fails startup and no implicit admin
 function createAdminApiForNoAdmin(): CreateAdminApiOptions {
   return { repository: new MemoryAdminRepository(), clock: () => new Date("2026-11-30T12:00:00.000Z") };
 }
+
+test("admin secrets require 32 bytes, cannot reuse the player secret, and default paths are aligned", () => {
+  const cwd = join(tmpdir(), "turtle-config-default");
+  const env = {
+    ADMIN_SESSION_SECRET: SESSION_SECRET,
+    PLAYER_SESSION_SECRET: "independent-player-secret-for-config-test",
+    ADMIN_EMAIL: "admin@example.test",
+    ADMIN_PASSWORD_HASH: PASSWORD_HASH,
+    ADMIN_ACTION_CONFIRMATION: CONFIRMATION,
+  };
+  const config = loadAdminConfig(env, cwd);
+  assert.equal(config.dataDir, resolve(cwd, "data/admin"));
+  assert.equal(config.playerUsersFile, resolve(cwd, "data/player/players.json"));
+  assert.throws(() => loadAdminConfig({ ...env, ADMIN_SESSION_SECRET: "x".repeat(31) }, cwd), /at least 32 bytes/);
+  assert.throws(() => loadAdminConfig({ ...env, ADMIN_ACTION_CONFIRMATION: "x".repeat(31) }, cwd), /at least 32 bytes/);
+  assert.throws(() => loadAdminConfig({ ...env, ADMIN_SESSION_SECRET: env.PLAYER_SESSION_SECRET }, cwd), /must not reuse PLAYER_SESSION_SECRET/);
+  assert.throws(() => loadAdminConfig({ ...env, ADMIN_ACTION_CONFIRMATION: env.PLAYER_SESSION_SECRET }, cwd), /must not reuse PLAYER_SESSION_SECRET/);
+  assert.throws(() => createAdminApi(options({ sessionSecret: "x".repeat(31) })), /at least 32 bytes/);
+  assert.throws(() => createAdminApi(options({ actionConfirmation: "x".repeat(31) })), /at least 32 bytes/);
+});
+
+test("admin Argon2id startup and verification reject weak parameters, salts and tags", () => {
+  const [, salt, tag] = PASSWORD_HASH.split("$");
+  assert.ok(salt && tag);
+  const weakHashes = [
+    PASSWORD_HASH.replace("m=19456", "m=19455"),
+    PASSWORD_HASH.replace("t=2", "t=1"),
+    PASSWORD_HASH.replace("p=1", "p=0"),
+    PASSWORD_HASH.replace(salt, Buffer.alloc(8, 1).toString("base64")),
+    PASSWORD_HASH.replace(tag, Buffer.alloc(16, 1).toString("base64")),
+  ];
+  for (const weak of weakHashes) {
+    assert.equal(verifyAdminPassword(weak, PASSWORD), false);
+    assert.throws(() => loadAdminConfig({
+      ADMIN_SESSION_SECRET: SESSION_SECRET,
+      ADMIN_EMAIL: "admin@example.test",
+      ADMIN_PASSWORD_HASH: weak,
+      ADMIN_ACTION_CONFIRMATION: CONFIRMATION,
+    }), /m>=19456, t>=2, p>=1/);
+  }
+  assert.equal(verifyAdminPassword(PASSWORD_HASH, PASSWORD), true);
+});
 
 test("deployment administrator logs in independently and bearer sessions can log out", async () => {
   await withServer(async (base) => {
@@ -272,11 +312,17 @@ test("player directory is read-only and missing player files produce an empty li
       let response = await request(base, "/api/admin/users", { headers });
       await expectStatus(response, 200);
       assert.deepEqual((await response.json() as { data: unknown[] }).data, []);
-      await writeFile(file, JSON.stringify({ users: [{ id: "player_1", email: "player@example.test", emailVerified: true, createdAt: "2026-11-30T00:00:00.000Z", passwordHash: "must-not-leak" }] }));
+      await writeFile(file, JSON.stringify({ version: 1, players: [{ id: "player_1", email: "player@example.test", emailVerified: true, createdAt: "2026-11-30T00:00:00.000Z", displayName: "玩家", passwordHash: "must-not-leak", sessions: [{ tokenHash: "must-not-leak" }] }] }));
       response = await request(base, "/api/admin/users", { headers });
       const body = await response.json() as { data: Record<string, unknown>[] };
       assert.equal(body.data.length, 1);
       assert.equal("passwordHash" in (body.data[0] ?? {}), false);
+      assert.equal("sessions" in (body.data[0] ?? {}), false);
+      assert.deepEqual(Object.keys(body.data[0] ?? {}).sort(), ["createdAt", "displayName", "email", "emailVerified", "id"]);
+      await writeFile(file, JSON.stringify({ users: [] }));
+      const invalid = await request(base, "/api/admin/users", { headers });
+      await expectStatus(invalid, 500);
+      assert.equal((await invalid.json() as { error: { code: string } }).error.code, "PLAYER_DIRECTORY_INVALID");
       await expectStatus(await request(base, "/api/admin/users", { method: "POST", headers, body: "{}" }), 405);
     }, options({ playerUsersFile: file }));
   } finally { await rm(directory, { recursive: true, force: true }); }

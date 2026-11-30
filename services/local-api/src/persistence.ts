@@ -16,7 +16,7 @@ abstract class JsonFileRepository<T> {
 
   protected constructor(filePath: string, validate: (value: unknown) => value is T) { this.filePath = filePath; this.validate = validate; }
 
-  private async load(): Promise<Map<string, T>> {
+  protected async load(): Promise<Map<string, T>> {
     if (this.loaded) return this.values;
     try {
       const parsed: unknown = JSON.parse(await readFile(this.filePath, "utf8"));
@@ -91,13 +91,32 @@ function isStoredCommand(value: unknown): value is StoredCommand {
 }
 
 export class FileGameRepository extends JsonFileRepository<GameState> implements GameRepository {
-  constructor(filePath: string) { super(filePath, isGameState); }
-  async get(gameId: string): Promise<GameState | undefined> { return this.read(gameId); }
-  async put(state: GameState): Promise<void> { return this.write(state.gameId, state); }
+  private recovery?: Promise<void>;
+  private readonly commands?: FileCommandRepository;
+
+  constructor(filePath: string, commands?: FileCommandRepository) { super(filePath, isGameState); this.commands = commands; }
+
+  private recoverPendingCommands(): Promise<void> {
+    this.recovery ??= (async () => {
+      const pending = await this.commands?.committedStates() ?? [];
+      for (const state of pending) {
+        const current = await this.read(state.gameId);
+        if (!current || current.version < state.version) await this.write(state.gameId, state);
+      }
+    })().catch((error: unknown) => { this.recovery = undefined; throw error; });
+    return this.recovery;
+  }
+
+  async get(gameId: string): Promise<GameState | undefined> { await this.recoverPendingCommands(); return this.read(gameId); }
+  async put(state: GameState): Promise<void> { await this.recoverPendingCommands(); return this.write(state.gameId, state); }
 }
 
 export class FileCommandRepository extends JsonFileRepository<StoredCommand> implements CommandRepository {
   constructor(filePath: string) { super(filePath, isStoredCommand); }
   async get(commandId: string): Promise<StoredCommand | undefined> { return this.read(commandId); }
   async put(commandId: string, result: StoredCommand): Promise<void> { return this.write(commandId, result); }
+  async committedStates(): Promise<GameState[]> {
+    const values = await this.load();
+    return [...values.values()].flatMap((entry) => entry.state && isGameState(entry.state) ? [entry.state] : []);
+  }
 }

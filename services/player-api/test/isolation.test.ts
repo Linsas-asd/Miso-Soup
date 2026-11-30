@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
-import { argon2Sync, randomBytes } from "node:crypto";
 import test from "node:test";
 import type { EmailMessage, EmailProvider } from "../../../packages/player-contracts/src/index.ts";
 import { createPlayerApi } from "../src/app.ts";
 import { MemoryPlayerStore } from "../src/store.ts";
+import { hashPassword } from "../src/password.ts";
 import { createAdminApi } from "../../admin-api/src/server.ts";
 import { MemoryAdminRepository } from "../../admin-api/src/repository.ts";
 
 const PLAYER_SECRET = "independent-player-secret-for-isolation-test";
 const ADMIN_SECRET = "independent-admin-secret-for-isolation-test";
 const ADMIN_PASSWORD = "correct horse battery staple";
-const CONFIRMATION = "ISOLATION-CONFIRMATION";
+const CONFIRMATION = "ISOLATION-CONFIRMATION-AT-LEAST-32-BYTES";
 const ORIGIN = "http://127.0.0.1:5173";
 
 class CaptureMail implements EmailProvider {
@@ -18,11 +18,7 @@ class CaptureMail implements EmailProvider {
   async send(message: EmailMessage): Promise<void> { this.messages.push(message); }
 }
 
-function adminHash(): string {
-  const salt = randomBytes(16);
-  const digest = argon2Sync("argon2id", { message: ADMIN_PASSWORD, nonce: salt, parallelism: 1, tagLength: 32, memory: 1024, passes: 2 });
-  return `$argon2id$v=19$m=1024,t=2,p=1$${salt.toString("base64")}$${digest.toString("base64")}`;
-}
+const adminHash = (): string => hashPassword(ADMIN_PASSWORD);
 
 async function json(base: string, path: string, method = "GET", body?: unknown, token?: string): Promise<{ status: number; data: any; error?: any }> {
   const response = await fetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });

@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 
 const artifact = resolve(process.argv[2] ?? "");
 const degradedAudio = process.argv.includes("--degraded-audio");
+const expectedVersion = JSON.parse(await readFile(resolve("package.json"), "utf8")).version;
 const outputDirectory = resolve("release/verification");
 const debuggingPort = 9337;
 if (!artifact || !/\.exe$/i.test(artifact)) throw new Error("Usage: node scripts/verify-desktop.mjs <portable.exe> [--degraded-audio]");

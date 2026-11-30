@@ -386,8 +386,8 @@ export class RuleKernel {
     }
 
     const result: CommandResult = { commandId: command.commandId, accepted: true, duplicate: false, state: publicState(state, puzzle), events, ...(decision ? { decision } : {}) };
+    await this.commands.put(command.commandId, { gameId: command.gameId, actorId: command.actorId, requestHash, result, state });
     await this.games.put(state);
-    await this.commands.put(command.commandId, { gameId: command.gameId, actorId: command.actorId, requestHash, result });
     return result;
   }
 

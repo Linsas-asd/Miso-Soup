@@ -16,7 +16,7 @@ import {
 } from "../../../packages/admin-contracts/src/index.ts";
 import { DEFAULT_PLAYER_USERS_PATH } from "../../../packages/player-contracts/src/index.ts";
 import { createAdminSession, hasStrongAdminSecret, hashToken, readAdminSession, verifyAdminPassword } from "./auth.ts";
-import { AdminConfigurationError, loadAdminConfig } from "./config.ts";
+import { AdminConfigurationError, assertArgon2idHash, loadAdminConfig } from "./config.ts";
 import { FileAdminRepository, MemoryAdminRepository, type AdminRepository } from "./repository.ts";
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -165,6 +165,13 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
   if (options.admin && (!options.sessionSecret || !options.actionConfirmation)) {
     throw new AdminConfigurationError("Admin session secret and action confirmation are required when an administrator is configured");
   }
+  if (options.sessionSecret !== undefined && !hasStrongAdminSecret(options.sessionSecret)) {
+    throw new AdminConfigurationError("ADMIN_SESSION_SECRET must contain at least 32 bytes");
+  }
+  if (options.actionConfirmation !== undefined && !hasStrongAdminSecret(options.actionConfirmation)) {
+    throw new AdminConfigurationError("ADMIN_ACTION_CONFIRMATION must contain at least 32 bytes");
+  }
+  if (options.admin) assertArgon2idHash(options.admin.passwordHash);
   const repository = options.repository ?? new MemoryAdminRepository();
   const clock = options.clock ?? (() => new Date());
   const sessions = new Map<string, { admin: AdminIdentity; expiresAt: string }>();
@@ -305,7 +312,7 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
         const limit = Number.isInteger(requested) ? Math.min(200, Math.max(1, requested)) : 100;
         return json(200, { data: await repository.listAudit(limit), traceId });
       }
-      if (route.kind === "users") return json(200, { data: await readPlayerUsers(options.playerUsersFile ?? resolve("data/players/players.json")), traceId });
+      if (route.kind === "users") return json(200, { data: await readPlayerUsers(options.playerUsersFile ?? resolve(DEFAULT_PLAYER_USERS_PATH)), traceId });
       throw new ApiError(404, "NOT_FOUND", "Endpoint not found");
     } catch (error) {
       if (error instanceof ApiError) {

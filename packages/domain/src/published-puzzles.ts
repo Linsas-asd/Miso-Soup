@@ -11,9 +11,12 @@ export interface PublishedPuzzleDocument {
 }
 
 export class PublishedPuzzleDocumentError extends Error {
-  constructor(readonly code: "PUBLISHED_PUZZLES_INVALID" | "PUZZLE_CATALOG_UNAVAILABLE", message: string) {
+  readonly code: "PUBLISHED_PUZZLES_INVALID" | "PUZZLE_CATALOG_UNAVAILABLE";
+
+  constructor(code: "PUBLISHED_PUZZLES_INVALID" | "PUZZLE_CATALOG_UNAVAILABLE", message: string) {
     super(message);
     this.name = "PublishedPuzzleDocumentError";
+    this.code = code;
   }
 }
 

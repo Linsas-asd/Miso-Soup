@@ -11,6 +11,7 @@ import { JsonPlayerStore, MemoryPlayerStore } from "../src/store.ts";
 import { hashPassword, verifyPassword } from "../src/password.ts";
 import { HttpEmailProvider, SmtpEmailProvider } from "../src/email.ts";
 import { FilePublishedPuzzleSource } from "../src/catalog.ts";
+import { publicPuzzle, samplePuzzle } from "../../../packages/domain/src/index.ts";
 
 const PASSWORD = "correct horse battery staple";
 const NEW_PASSWORD = "a completely new password";
@@ -35,7 +36,7 @@ class Harness {
 
   private constructor(options: Partial<PlayerApiOptions> = {}, store?: PlayerStore) {
     this.store = store ?? new MemoryPlayerStore();
-    this.api = createPlayerApi({ sessionSecret: SECRET, port: 0, origins: [ORIGIN], emailProvider: this.mail, store: this.store, now: () => this.time, logger: (event) => this.audits.push(event), puzzles: { load: async () => [{ id: "puz_public", version: 1, title: "Public puzzle", surface: "A safe surface without solution or spoilers." }] }, ...options });
+    this.api = createPlayerApi({ sessionSecret: SECRET, port: 0, origins: [ORIGIN], emailProvider: this.mail, store: this.store, now: () => this.time, logger: (event) => this.audits.push(event), puzzles: { load: async () => [publicPuzzle({ ...samplePuzzle, id: "puz_public", title: "Public puzzle" })] }, ...options });
   }
 
   static async create(options: Partial<PlayerApiOptions> = {}, store?: PlayerStore): Promise<Harness> {
@@ -90,11 +91,12 @@ test("register, normalize email, verify, login, me, logout and bearer revocation
   const token = await h.verifyAndLogin();
   const me = await h.request("/api/me", "GET", undefined, token);
   assert.equal(me.status, 200);
-  assert.equal(me.body.data.email, "player@example.com");
-  assert.equal(me.body.data.nickname, "player");
-  assert.equal(me.body.data.verified, true);
-  assert.equal(me.body.data.passwordHash, undefined);
-  assert.equal(me.body.data.role, undefined);
+  assert.equal(me.body.data.user.email, "player@example.com");
+  assert.equal(me.body.data.user.nickname, "player");
+  assert.equal(me.body.data.user.verified, true);
+  assert.equal(me.body.data.user.passwordHash, undefined);
+  assert.equal(me.body.data.user.role, undefined);
+  assert.equal(me.body.data.email, undefined);
   assert.equal((await h.request("/api/me")).status, 401);
   assert.equal((await h.request("/api/auth/logout", "POST", undefined, token)).status, 200);
   assert.equal((await h.request("/api/me", "GET", undefined, token)).status, 401);
@@ -111,6 +113,42 @@ test("nickname is an optional safe display field and privileged fields remain fo
   const invalid = await h.request("/api/auth/register", "POST", { email: "long@example.com", nickname: "x".repeat(41), password: PASSWORD });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.body.error?.code, "NICKNAME_INVALID");
+});
+
+test("registration enforces 12–128 character new passwords", async (t) => {
+  const h = await Harness.create();
+  t.after(() => h.close());
+  for (const password of ["x".repeat(11), "x".repeat(129), 123456789012]) {
+    const response = await h.request("/api/auth/register", "POST", { email: "weak@example.com", password });
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error?.code, "PASSWORD_INVALID");
+  }
+  assert.equal(await h.store.getPlayerByEmail("weak@example.com"), undefined);
+  assert.equal((await h.request("/api/auth/register", "POST", { email: "minimum@example.com", password: "x".repeat(12) })).status, 202);
+  h.time += 60_000;
+  assert.equal((await h.request("/api/auth/register", "POST", { email: "maximum@example.com", password: "x".repeat(128) })).status, 202);
+});
+
+test("legacy weak passwords can log in and change current password, but all new passwords are strong", async (t) => {
+  const h = await Harness.create();
+  t.after(() => h.close());
+  const legacyPassword = "legacy-weak";
+  await h.store.putPlayer({ id: "legacy-player", email: "legacy@example.com", passwordHash: hashPassword(legacyPassword), emailVerified: true, createdAt: new Date(h.time).toISOString() });
+  const login = await h.request("/api/auth/login", "POST", { email: "legacy@example.com", password: legacyPassword });
+  assert.equal(login.status, 200);
+  const token = login.body.data.token as string;
+  const weakChange = await h.request("/api/password/change", "POST", { currentPassword: legacyPassword, newPassword: "still-weak" }, token);
+  assert.equal(weakChange.status, 400);
+  assert.equal(weakChange.body.error?.code, "PASSWORD_INVALID");
+  assert.equal((await h.request("/api/password/change", "POST", { currentPassword: legacyPassword, newPassword: "x".repeat(12) }, token)).status, 200);
+  assert.equal((await h.request("/api/auth/login", "POST", { email: "legacy@example.com", password: "x".repeat(12) })).status, 200);
+
+  h.time += 60_000;
+  assert.equal((await h.request("/api/password/reset/request", "POST", { email: "legacy@example.com" })).status, 202);
+  const resetToken = h.verifyToken("legacy@example.com", 0);
+  assert.equal((await h.request("/api/password/reset", "POST", { token: resetToken, newPassword: "x".repeat(129) })).status, 400);
+  assert.equal((await h.request("/api/password/reset", "POST", { token: resetToken, newPassword: "x".repeat(128) })).status, 200);
+  assert.equal((await h.request("/api/auth/login", "POST", { email: "legacy@example.com", password: "x".repeat(128) })).status, 200);
 });
 
 test("password change revokes all sessions and reset revokes sessions once", async (t) => {
@@ -293,17 +331,32 @@ test("concurrent token use succeeds exactly once", async (t) => {
   assert.equal(replies.filter((reply) => reply.status === 400).length, 4);
 });
 
-test("file catalog returns empty when missing and exposes published safe fields only", async (t) => {
+test("file catalog strictly parses schemaVersion=1 and exposes only PublicPuzzle fields", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "player-catalog-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const file = join(directory, "puzzles.json");
+  const file = join(directory, "published-puzzles.json");
   const source = new FilePublishedPuzzleSource(file);
   assert.deepEqual(await source.load(), []);
-  await writeFile(file, JSON.stringify({ puzzles: [
-    { id: "puz_ok", version: 2, title: "Published", surface: "Public surface", status: "PUBLISHED", difficulty: "easy", estimatedMinutes: 10, tags: ["safe"], solution: "SECRET SOLUTION", factGraph: { secret: true } },
-    { id: "puz_draft", version: 1, title: "Draft", surface: "Draft surface", status: "DRAFT" },
-  ] }));
-  assert.deepEqual(await source.load(), [{ id: "puz_ok", version: 2, title: "Published", surface: "Public surface", difficulty: "easy", estimatedMinutes: 10, tags: ["safe"] }]);
+  const published = publicPuzzle({ ...samplePuzzle, id: "puz_ok", version: 2, title: "Published" });
+  const unsafe = { ...published, solution: "SECRET SOLUTION", factGraph: { secret: true }, hidden: "do not expose", metadata: { ...published.metadata, hidden: "do not expose" } };
+  await writeFile(file, JSON.stringify({ schemaVersion: 1, puzzles: [unsafe] }));
+  assert.deepEqual(await source.load(), [published]);
+
+  for (const document of [
+    [],
+    { schemaVersion: 2, puzzles: [published] },
+    { schemaVersion: 1, puzzles: [{ ...published, status: "DRAFT" }] },
+    { schemaVersion: 1, puzzles: [{ ...published, metadata: { ...published.metadata, difficulty: "unknown" } }] },
+  ]) {
+    await writeFile(file, JSON.stringify(document));
+    await assert.rejects(source.load(), /Invalid published puzzle document/);
+  }
+  await writeFile(file, "not json");
+  const h = await Harness.create({ puzzles: source });
+  t.after(() => h.close());
+  const response = await h.request("/api/published-puzzles");
+  assert.equal(response.status, 500);
+  assert.equal(response.body.error?.code, "PUBLISHED_PUZZLES_INVALID");
 });
 
 test("standalone entry fails without secret and serves health on configured loopback port", { timeout: 15_000 }, async (t) => {

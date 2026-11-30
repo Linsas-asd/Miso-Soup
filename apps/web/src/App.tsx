@@ -354,7 +354,7 @@ export function App() {
           <section className="notes-card"><div className="section-title"><h2>推理笔记</h2><span>自动保存 · 仅存本机 · 在线同步未开放</span></div><textarea aria-label="推理笔记" value={notes[puzzle.id] ?? ""} maxLength={5000} onChange={(event) => updateNotes(puzzle.id, event.target.value)} placeholder="记录人物关系、时间线和你自己的假设…" /><div className="notes-footer"><span>{(notes[puzzle.id] ?? "").length} / 5000</span><button className="text-button inline" disabled={!notes[puzzle.id]} onClick={() => { if (window.confirm("清空这道题的本地推理笔记？")) updateNotes(puzzle.id, ""); }}>清空笔记</button></div></section>
         </section>
         {clueDrawerOpen && <button className="drawer-backdrop" aria-label="关闭线索册" onClick={() => setClueDrawerOpen(false)} />}
-        <aside ref={drawerRef} className={`side-panel ${clueDrawerOpen ? "open" : ""}`} role={drawerHidden ? "dialog" : undefined} aria-modal={drawerHidden ? true : undefined} aria-label="线索册" aria-hidden={drawerHidden || undefined} inert={drawerHidden || undefined}>
+        <aside ref={drawerRef} className={`side-panel ${clueDrawerOpen ? "open" : ""}`} role={compactLayout ? "dialog" : undefined} aria-modal={compactLayout || undefined} aria-label="线索册" aria-hidden={drawerHidden || undefined} inert={drawerHidden || undefined}>
           <div className="drawer-heading"><strong>线索册</strong><button className="icon-button drawer-close" onClick={() => setClueDrawerOpen(false)} aria-label="关闭线索册">×</button></div>
           <ClueBook state={state} />
           <StoryTimeline state={state} />

@@ -11,6 +11,7 @@ declare global {
       getPlayerSession(): Promise<string | null>;
       setPlayerSession(token: string): Promise<void>;
       clearPlayerSession(): Promise<void>;
+      diagnostic(event: string, details?: Record<string, unknown>): Promise<void>;
     };
   }
 }

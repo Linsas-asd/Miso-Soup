@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalApi, type LocalApiOptions } from "../src/server.ts";
@@ -103,6 +103,36 @@ test("stale commands conflict and exact retries remain idempotent", async () => 
     assert.equal(stale.status, 409);
     assert.equal(first.status, 200);
   });
+});
+
+test("a committed command is recovered when a crash leaves the game snapshot behind", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "turtle-soup-recovery-test-"));
+  const games = join(directory, "games.json");
+  const commands = join(directory, "commands.json");
+  try {
+    let gameId = "";
+    const payload = commandBody({ type: "REQUEST_HINT" }, 0, "crash_hint");
+    await withServer(async (base) => {
+      const game = await createGame(base);
+      gameId = game.id;
+      await expectStatus(await request(base, `/api/games/${game.id}/commands`, { method: "POST", body: payload }), 200);
+    }, { games: new FileGameRepository(games), commands: new FileCommandRepository(commands) });
+    await writeFile(games, "[]", "utf8");
+    await withServer(async (base) => {
+      const state = await request(base, `/api/games/${gameId}`);
+      await expectStatus(state, 200);
+      const body = await state.json() as { data: { state: { version: number; revealedHints: unknown[] } } };
+      assert.equal(body.data.state.version, 1);
+      assert.equal(body.data.state.revealedHints.length, 1);
+      const duplicate = await request(base, `/api/games/${gameId}/commands`, { method: "POST", body: payload });
+      await expectStatus(duplicate, 200);
+      assert.equal((await duplicate.json() as { data: { duplicate: boolean } }).data.duplicate, true);
+    }, { games: new FileGameRepository(games, new FileCommandRepository(commands)), commands: new FileCommandRepository(commands) });
+    const saved = JSON.parse(await readFile(games, "utf8")) as { value: { version: number } }[];
+    assert.equal(saved[0]?.value.version, 1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("API rejects host-only commands, invalid JSON and disallowed origins", async () => {

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createLocalApi, type LocalApi } from "../../services/local-api/src/server.ts";
@@ -12,13 +12,30 @@ let quitting = false;
 let desktopOrigin = "";
 let speechProcess: ChildProcess | undefined;
 let clientStateQueue: Promise<void> = Promise.resolve();
+let diagnosticQueue: Promise<void> = Promise.resolve();
 
 app.setAppUserModelId("com.mitang.turtle-soup");
 app.setName("谜汤");
 
+function safeDiagnosticDetails(details: Record<string, unknown>): Record<string, unknown> {
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(details).slice(0, 20)) {
+    if (/token|password|secret|email|session|solution|answer|question|surface|narration/i.test(key)) continue;
+    if (typeof value === "string") safe[key] = value.replace(/Bearer\s+\S+/gi, "[redacted]").replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]").slice(0, 500);
+    else if (typeof value === "number" || typeof value === "boolean") safe[key] = value;
+  }
+  return safe;
+}
+
 function log(level: "info" | "warn" | "error", event: string, details: Record<string, unknown> = {}): void {
-  const safe = Object.fromEntries(Object.entries(details).filter(([key]) => !/token|password|secret|email|session|solution/i.test(key)));
-  console[level](JSON.stringify({ at: new Date().toISOString(), event, ...safe }));
+  const entry = JSON.stringify({ at: new Date().toISOString(), level, event, ...safeDiagnosticDetails(details) });
+  console[level](entry);
+  diagnosticQueue = diagnosticQueue.catch(() => undefined).then(async () => {
+    const filePath = join(app.getPath("userData"), "diagnostics.log");
+    await mkdir(app.getPath("userData"), { recursive: true });
+    try { if ((await stat(filePath)).size > 1_048_576) await rename(filePath, `${filePath}.old`); } catch { /* first run */ }
+    await appendFile(filePath, `${entry}\n`, "utf8");
+  }).catch(() => undefined);
 }
 
 function ttsScript(extra: string): string {
@@ -81,6 +98,10 @@ async function writeClientState(key: string, value: string): Promise<void> {
 }
 
 function registerIpc(): void {
+  ipcMain.handle("diagnostic:write", async (_event, event: unknown, details: unknown) => {
+    if (typeof event !== "string" || !/^[a-z_]{1,40}$/i.test(event) || typeof details !== "object" || details === null || Array.isArray(details)) throw new Error("诊断参数无效");
+    log("warn", event, details as Record<string, unknown>);
+  });
   ipcMain.on("client-state:get", (event) => { event.returnValue = readClientState(); });
   ipcMain.handle("client-state:set", async (_event, key: unknown, value: unknown) => {
     if (typeof key !== "string" || typeof value !== "string") throw new Error("客户端偏好参数无效");
@@ -135,8 +156,8 @@ async function startDesktop(): Promise<void> {
   const saveDirectory = join(app.getPath("userData"), "save");
   await mkdir(saveDirectory, { recursive: true });
   const webRoot = join(app.getAppPath(), "dist", "web");
-  const games = new FileGameRepository(join(saveDirectory, "games.json"));
   const commands = new FileCommandRepository(join(saveDirectory, "commands.json"));
+  const games = new FileGameRepository(join(saveDirectory, "games.json"), commands);
   localApi = createLocalApi({
     games, commands, webRoot, mode: "desktop-offline",
     isOriginAllowed: (origin) => origin === desktopOrigin,

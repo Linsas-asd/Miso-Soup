@@ -53,8 +53,8 @@ export function assertArgon2idHash(value: string, name = "ADMIN_PASSWORD_HASH"):
 export function loadAdminConfig(env: Environment = process.env, cwd = process.cwd()): AdminConfig {
   const sessionSecret = secret(env, "ADMIN_SESSION_SECRET");
   const playerSessionSecret = env.PLAYER_SESSION_SECRET?.trim();
-  if (playerSessionSecret && sessionSecret === playerSessionSecret) {
-    throw new AdminConfigurationError("ADMIN_SESSION_SECRET must not reuse PLAYER_SESSION_SECRET");
+  if (playerSessionSecret && (sessionSecret === playerSessionSecret || required(env, "ADMIN_ACTION_CONFIRMATION") === playerSessionSecret)) {
+    throw new AdminConfigurationError("Admin secrets must not reuse PLAYER_SESSION_SECRET");
   }
   const email = required(env, "ADMIN_EMAIL").toLowerCase();
   const passwordHash = required(env, "ADMIN_PASSWORD_HASH");

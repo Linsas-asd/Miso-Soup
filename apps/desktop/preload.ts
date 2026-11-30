@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld("mitangDesktop", {
   getPlayerSession: () => ipcRenderer.invoke("player-session:get"),
   setPlayerSession: (token: string) => ipcRenderer.invoke("player-session:set", token),
   clearPlayerSession: () => ipcRenderer.invoke("player-session:clear"),
+  diagnostic: (event: string, details?: Record<string, unknown>) => ipcRenderer.invoke("diagnostic:write", event, details),
 });
