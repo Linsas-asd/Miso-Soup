@@ -1,21 +1,26 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, api, type RevealPayload } from "./api.ts";
-import type { PublicGameState } from "../../../packages/domain/src/game.ts";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { ApiError, api, type RevealPayload, type StorageHealth } from "./api.ts";
+import { getClientStorageStatus, getClientValue, removeClientValue, setClientValue, subscribeClientStorageStatus, type ClientStorageStatus } from "./client-state.ts";
+import { AudioManager, loadAudioSettings, saveAudioSettings, type AudioSettings } from "./audio.ts";
+import { extractVerificationToken, OnlineError, PlayerOnlineClient, type PlayerProfile } from "./online.ts";
+import { createSpeechProvider } from "./speech.ts";
+import type { PublicAnswer, PublicGameState } from "../../../packages/domain/src/game.ts";
 import type { PublicPuzzle } from "../../../packages/domain/src/types.ts";
 
 const difficultyNames = { beginner: "入门", easy: "简单", medium: "中等", hard: "困难", hell: "地狱" };
 const tasteNames = { clear: "清汤", warm: "暖汤", red: "红汤", black: "黑汤" };
+const genreNames = { daily: "日常", campus: "校园", workplace: "职场", heartwarming: "温情", suspense: "悬疑", folklore: "民俗", scifi: "科幻" };
 const stageNames = { FOG: "迷雾", GLIMMER: "微光", APPROACH: "逼近", TRUTH: "真相" };
-
 type Screen = "menu" | "library" | "loading" | "game" | "reveal";
+type AccountMode = "login" | "register" | "verify" | "reset-request" | "reset";
+type NarrationStatus = "idle" | "speaking" | "paused" | "muted" | "unavailable";
+type ClueCategory = PublicGameState["clues"][number]["category"];
+interface LocalHistoryEntry { puzzleId: string; result: string; questions: number; hints: number; seconds: number; at: string; }
 
-function savedGame(): string | null {
-  try { return localStorage.getItem("turtle-soup-game"); } catch { return null; }
-}
-
-function savedName(): string {
-  try { return localStorage.getItem("turtle-soup-name") || "推理者"; } catch { return "推理者"; }
-}
+function readLocal<T>(key: string, fallback: T): T { try { return JSON.parse(getClientValue(key) ?? "null") as T ?? fallback; } catch { return fallback; } }
+function writeLocal(key: string, value: unknown): Promise<void> { return setClientValue(key, JSON.stringify(value)); }
+function savedGame(): string | null { return getClientValue("turtle-soup-game"); }
+function savedName(): string { return getClientValue("turtle-soup-name") || "推理者"; }
 
 export function App() {
   const [screen, setScreen] = useState<Screen>("menu");
@@ -28,205 +33,461 @@ export function App() {
   const [finalAnswer, setFinalAnswer] = useState("");
   const [showAnswer, setShowAnswer] = useState(false);
   const [showGiveUp, setShowGiveUp] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [showSave, setShowSave] = useState(false);
+  const [showAchievements, setShowAchievements] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [clueDrawerOpen, setClueDrawerOpen] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => readLocal("mitang-favorites", []));
+  const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
+  const [clientSaveStatus, setClientSaveStatus] = useState<ClientStorageStatus>(getClientStorageStatus);
+  const [musicPlaying, setMusicPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [settings, setSettings] = useState(loadAudioSettings);
+  const [voices, setVoices] = useState<{ name: string; lang: string }[]>([]);
+  const [subtitle, setSubtitle] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const [narrationStatus, setNarrationStatus] = useState<NarrationStatus>("idle");
+  const [lastNarration, setLastNarration] = useState<{ text: string; kind: "surface" | "answer" | "reveal"; answerId?: string }>({ text: "", kind: "surface" });
+  const [spokenAnswerId, setSpokenAnswerId] = useState("");
+  const [completed, setCompleted] = useState<string[]>(() => readLocal("mitang-completed", []));
+  const [notes, setNotes] = useState<Record<string, string>>(() => readLocal("mitang-notes", {}));
+  const [token, setToken] = useState<string | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [storage, setStorage] = useState<StorageHealth>();
+  const [startedAt, setStartedAt] = useState<number>(Date.now());
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const feedRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<AudioManager | null>(null);
+  const speechRef = useRef(createSpeechProvider());
+  const speechSequence = useRef(0);
+  const questionRef = useRef<HTMLInputElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
+  const [compactLayout, setCompactLayout] = useState(() => window.matchMedia("(max-width: 1180px)").matches);
+  const drawerHidden = compactLayout && !clueDrawerOpen;
+  if (!audioRef.current) audioRef.current = new AudioManager(settings);
 
   useEffect(() => {
     void api.puzzles().then(setPuzzles).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "题库加载失败"));
+    void api.health().then((health) => setStorage(health.storage)).catch(() => undefined);
     const gameId = savedGame();
     if (gameId) void resume(gameId);
+    const unlock = (): void => { void audioRef.current?.unlock(); };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    void speechRef.current.voices?.().then(setVoices).catch(() => undefined);
+    return () => { window.removeEventListener("pointerdown", unlock); speechRef.current.cancel(); };
   }, []);
 
   useEffect(() => {
-    feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: "smooth" });
-  }, [state?.answers.length, state?.revealedHints.length]);
+    audioRef.current?.update(settings);
+    void saveAudioSettings(settings).catch(() => undefined);
+    document.documentElement.style.setProperty("--font-scale", String(settings.fontSize / 16));
+    document.documentElement.classList.toggle("reduce-motion", settings.reduceMotion);
+  }, [settings]);
+
+  useEffect(() => subscribeClientStorageStatus(setClientSaveStatus), []);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1180px)");
+    const update = (): void => setCompactLayout(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!clueDrawerOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    drawerRef.current?.querySelector<HTMLElement>("button, summary, input, textarea, select")?.focus();
+    const handler = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") { event.preventDefault(); setClueDrawerOpen(false); return; }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const focusable = [...drawerRef.current.querySelectorAll<HTMLElement>("button:not(:disabled), summary, input, textarea, select, a[href]")];
+      const first = focusable[0], last = focusable.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    window.addEventListener("keydown", handler);
+    return () => {
+      window.removeEventListener("keydown", handler);
+      const target = previous?.isConnected ? previous : drawerTriggerRef.current;
+      target?.focus();
+    };
+  }, [clueDrawerOpen]);
+
+  useEffect(() => {
+    const scene = screen === "reveal" ? "reveal" : screen === "game" ? "game" : "menu";
+    void audioRef.current?.playMusic(scene).then(() => setMusicPlaying(audioRef.current?.isMusicPlaying() ?? false));
+  }, [screen, settings.masterMuted]);
+
+  useEffect(() => { feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: settings.reduceMotion ? "auto" : "smooth" }); }, [state?.answers.length, state?.revealedHints.length, settings.reduceMotion]);
+
+  useEffect(() => {
+    if (screen !== "game") return;
+    const update = (): void => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    update(); const timer = window.setInterval(update, 1000); return () => window.clearInterval(timer);
+  }, [screen, startedAt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const restore = async (): Promise<void> => {
+      try {
+        const stored = window.mitangDesktop ? await window.mitangDesktop.getPlayerSession() : getClientValue("mitang-player-token");
+        if (!stored || cancelled) return;
+        const user = await new PlayerOnlineClient(stored).me();
+        if (!cancelled) { setToken(stored); setProfile(user.user); }
+      } catch { if (window.mitangDesktop) await window.mitangDesktop.clearPlayerSession(); else removeClientValue("mitang-player-token"); }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function narrate(text: string, kind: "surface" | "answer" | "reveal" = "answer", answerId?: string): Promise<void> {
+    if (!text.trim()) return;
+    const sequence = ++speechSequence.current;
+    setSubtitle(text); setLastNarration({ text, kind, ...(answerId ? { answerId } : {}) });
+    if (settings.masterMuted || settings.narrationMuted) { setSpeaking(false); setNarrationStatus("muted"); return; }
+    setSpeaking(true); setNarrationStatus("speaking"); audioRef.current?.duck(true);
+    try {
+      const played = await speechRef.current.speak(text, settings);
+      if (sequence === speechSequence.current) { setNarrationStatus(played ? "idle" : "unavailable"); if (played) setSpokenAnswerId(answerId ?? ""); }
+    } catch {
+      if (sequence === speechSequence.current) setNarrationStatus("unavailable");
+    } finally { if (sequence === speechSequence.current) { setSpeaking(false); audioRef.current?.duck(false); } }
+  }
+
+  function cancelSpeech(): void {
+    speechSequence.current += 1; speechRef.current.cancel(); setSpeaking(false); audioRef.current?.duck(false);
+    if (lastNarration.text) setNarrationStatus("paused");
+  }
+
+  function toggleNarration(): void {
+    if (speaking) { cancelSpeech(); return; }
+    const text = lastNarration.text || puzzle?.surface || "";
+    void narrate(text, lastNarration.kind, lastNarration.answerId);
+  }
+
+  function toggleNarrationMute(): void {
+    if (!settings.narrationMuted) cancelSpeech();
+    updateSetting("narrationMuted", !settings.narrationMuted);
+    setNarrationStatus(!settings.narrationMuted ? "muted" : "idle");
+  }
+
+  function dismissSpeech(): void {
+    speechSequence.current += 1; speechRef.current.cancel(); setSpeaking(false); setSubtitle(""); setNarrationStatus("idle"); audioRef.current?.duck(false);
+  }
+
+  async function toggleMusic(): Promise<void> {
+    await audioRef.current?.unlock();
+    const scene = screen === "reveal" ? "reveal" : screen === "game" ? "game" : "menu";
+    if (settings.masterMuted) { updateSetting("masterMuted", false); await audioRef.current?.playMusic(scene); }
+    else if (audioRef.current?.isMusicPlaying()) audioRef.current?.pauseMusic();
+    else if (!audioRef.current?.hasCurrentMusic()) await audioRef.current?.playMusic(scene);
+    else await audioRef.current?.resumeMusic();
+    setMusicPlaying(audioRef.current?.isMusicPlaying() ?? false);
+  }
 
   async function resume(gameId: string): Promise<void> {
-    setScreen("loading");
-    setError("");
+    setScreen("loading"); setError("");
     try {
       const current = (await api.state(gameId)).state;
       const catalog = await api.puzzles();
-      setPuzzles(catalog);
-      setPuzzle(catalog.find((item) => item.id === current.puzzleId) ?? null);
-      setState(current);
+      setPuzzles(catalog); setPuzzle(catalog.find((item) => item.id === current.puzzleId) ?? null); setState(current);
+      const started = Date.parse(current.createdAt);
+      setStartedAt(Number.isFinite(started) && started <= Date.now() ? started : Date.now()); setElapsedSeconds(0); setSaveStatus("saved");
       if (current.status === "REVEAL" || current.status === "REVIEW") await loadReveal(gameId, current);
       else setScreen("game");
     } catch (reason) {
-      localStorage.removeItem("turtle-soup-game");
-      setScreen("menu");
-      setError(reason instanceof ApiError && reason.code === "GAME_NOT_FOUND" ? "上局已结束，请重新选汤。" : "无法恢复上局，请重新选汤。");
+      await removeClientValue("turtle-soup-game").catch(() => undefined);
+      setScreen("menu"); setError(reason instanceof ApiError && reason.code === "GAME_NOT_FOUND" ? "上局已结束，请重新选汤。" : "无法恢复上局，请重新选汤或检查存档。");
     }
   }
 
   async function loadReveal(gameId: string, current?: PublicGameState): Promise<void> {
     const data = await api.reveal(gameId);
-    setReveal(data);
-    setState(current ?? null);
-    setScreen("reveal");
+    setReveal(data); setState(current ?? null); setScreen("reveal");
+    audioRef.current?.effect("answer");
+    if (settings.autoReadReveal && !settings.masterMuted && !settings.narrationMuted) void narrate(data.solution, "reveal");
   }
 
   async function startGame(puzzleId: string): Promise<void> {
     if (!puzzleId) return;
-    setBusy(true);
-    setError("");
+    setBusy(true); setError(""); cancelSpeech();
     try {
+      await audioRef.current?.unlock();
       const data = await api.createGame(puzzleId, name.trim() || "推理者");
-      setPuzzle(data.puzzle);
-      setState(data.state);
-      setReveal(null);
-      setQuestion("");
-      setFinalAnswer("");
-      localStorage.setItem("turtle-soup-game", data.state.gameId);
-      localStorage.setItem("turtle-soup-name", name.trim() || "推理者");
-      setScreen("game");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "开局失败");
-    } finally { setBusy(false); }
+      setPuzzle(data.puzzle); setState(data.state); setReveal(null); setQuestion(""); setFinalAnswer(""); setReviewOpen(false);
+      setStartedAt(Date.parse(data.state.createdAt)); setElapsedSeconds(0); setSaveStatus("saved"); setSpokenAnswerId("");
+      try { await Promise.all([setClientValue("turtle-soup-game", data.state.gameId), setClientValue("turtle-soup-name", name.trim() || "推理者"), setClientValue("mitang-started-at", String(Date.now()))]); }
+      catch { setNotice("本局已保存，但续玩入口写入失败；请检查磁盘权限，暂时不要关闭程序。"); }
+      setScreen("game"); audioRef.current?.effect("click");
+      void narrate(data.puzzle.surface, "surface");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "开局失败"); }
+    finally { setBusy(false); }
   }
 
   async function sendCommand(command: Record<string, unknown>, success?: string): Promise<boolean> {
     if (!state) return false;
-    setBusy(true);
-    setError("");
-    setNotice("");
+    setBusy(true); setSaveStatus("saving"); setError(""); setNotice("");
     try {
       const result = await api.command(state.gameId, { ...command, commandId: crypto.randomUUID(), expectedVersion: state.version, createdAt: new Date().toISOString() });
-      setState(result.state);
+      setState(result.state); setSaveStatus("saved");
+      if (command.type === "SUBMIT_QUESTION" && !result.duplicate) {
+        const answer = result.state.answers.at(-1);
+        if (answer) {
+          if (answer.formal) audioRef.current?.effect("answer");
+          void narrate(answer.displayAnswer, "answer", answer.questionId);
+        }
+      }
       if (success) setNotice(success);
       return true;
     } catch (reason) {
-      if (reason instanceof ApiError && reason.code === "VERSION_CONFLICT") {
+      setSaveStatus("error");
+      if (reason instanceof ApiError && reason.code === "QUESTION_REJECTED") { setError(reason.message); if (!settings.masterMuted) void narrate(reason.message); }
+      else if (reason instanceof ApiError && reason.code === "VERSION_CONFLICT") {
         setNotice("状态已同步，请按最新回合操作。");
-        const current = (await api.state(state.gameId)).state;
-        setState(current);
+        const current = (await api.state(state.gameId)).state; setState(current);
         if (current.status === "REVEAL" || current.status === "REVIEW") await loadReveal(current.gameId, current);
       } else setError(reason instanceof Error ? reason.message : "操作失败");
       return false;
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setSaveStatus((current) => current === "saving" ? "error" : current); }
   }
 
   async function submitQuestion(event?: FormEvent): Promise<void> {
-    event?.preventDefault();
-    const text = question.trim();
-    if (!text || busy) return;
+    event?.preventDefault(); const text = question.trim(); if (busy) return;
+    if (!text) { setError("请输入一个问题，推荐问题可直接填入。"); questionRef.current?.focus(); return; }
     if (await sendCommand({ type: "SUBMIT_QUESTION", question: text })) setQuestion("");
   }
-
-  async function requestHint(): Promise<void> {
-    await sendCommand({ type: "REQUEST_HINT" }, "新的提示已加入线索册");
-  }
-
+  function openHint(): void { audioRef.current?.effect("click"); setShowHint(true); }
+  async function requestHint(): Promise<void> { setShowHint(false); audioRef.current?.effect("click"); await sendCommand({ type: "REQUEST_HINT" }, "新的提示已加入线索册"); }
   async function submitFinal(event: FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!finalAnswer.trim()) return;
-    const ok = await sendCommand({ type: "SUBMIT_FINAL_ANSWER", answer: finalAnswer.trim() });
-    if (!ok || !state) return;
-    const current = (await api.state(state.gameId)).state;
-    setState(current);
+    event.preventDefault(); if (!finalAnswer.trim() || !state) return;
+    const ok = await sendCommand({ type: "SUBMIT_FINAL_ANSWER", answer: finalAnswer.trim() }); if (!ok) return;
+    const current = (await api.state(state.gameId)).state; setState(current); setElapsedSeconds(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
     if (current.status === "REVEAL" || current.status === "REVIEW") { setShowAnswer(false); await loadReveal(current.gameId, current); }
     else { setShowAnswer(false); setNotice("还差关键要素。结合已获线索，再组织一次完整答案。"); }
   }
-
   async function giveUp(): Promise<void> {
-    const ok = await sendCommand({ type: "REVEAL_SOLUTION" });
-    if (ok && state) {
-      const current = (await api.state(state.gameId)).state;
-      setShowGiveUp(false);
-      await loadReveal(current.gameId, current);
-    }
+    if (!state) return;
+    const ok = await sendCommand({ type: "REVEAL_SOLUTION" }); if (!ok) return;
+    const current = (await api.state(state.gameId)).state; setElapsedSeconds(Math.max(1, Math.round((Date.now() - startedAt) / 1000))); setShowGiveUp(false); await loadReveal(current.gameId, current);
   }
 
-  function clearSavedGame(): void {
-    localStorage.removeItem("turtle-soup-game");
-    setState(null);
-    setReveal(null);
-    setPuzzle(null);
-    setNotice("");
-    setError("");
+  async function clearSavedGame(): Promise<void> { await Promise.all([removeClientValue("turtle-soup-game"), removeClientValue("mitang-started-at")]).catch(() => undefined); setState(null); setReveal(null); setPuzzle(null); setNotice(""); setError(""); }
+  function backToLibrary(): void { void clearSavedGame().then(() => setScreen("library")); }
+  function nextPuzzle(): void { if (!puzzle) return; const next = puzzles[puzzles.findIndex((item) => item.id === puzzle.id) + 1]; if (next) void startGame(next.id); else backToLibrary(); }
+
+  useEffect(() => {
+    if (screen !== "reveal" || !reveal || !puzzle) return;
+    const next = completed.includes(puzzle.id) ? completed : [...completed, puzzle.id];
+    setCompleted(next); void writeLocal("mitang-completed", next).catch(() => undefined);
+    const history = readLocal<LocalHistoryEntry[]>("mitang-history", []);
+    void writeLocal("mitang-history", [...history.slice(-49), { puzzleId: puzzle.id, result: reveal.result, questions: state?.answers.filter((answer) => answer.formal).length ?? 0, hints: state?.revealedHints.length ?? 0, seconds: elapsedSeconds, at: new Date().toISOString() }]).catch(() => undefined);
+  }, [screen]);
+
+  async function authenticated(action: (client: PlayerOnlineClient) => Promise<void>): Promise<void> {
+    setBusy(true); setError("");
+    try { await action(new PlayerOnlineClient(token)); setNotice("账户操作成功"); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "账户操作失败"); }
+    finally { setBusy(false); }
   }
 
-  function backToLibrary(): void {
-    clearSavedGame();
-    setScreen("library");
+  async function saveToken(value: string): Promise<void> {
+    if (window.mitangDesktop) await window.mitangDesktop.setPlayerSession(value); else await setClientValue("mitang-player-token", value);
+    setToken(value);
   }
-
-  function nextPuzzle(): void {
-    if (!puzzle) return;
-    const index = puzzles.findIndex((item) => item.id === puzzle.id);
-    const next = puzzles[index + 1];
-    if (next) void startGame(next.id);
-    else backToLibrary();
+  async function login(email: string, password: string): Promise<void> {
+    const result = await new PlayerOnlineClient(null).login(email, password); await saveToken(result.token); setProfile(result.user); setShowAccount(false); setNotice(`欢迎回来，${result.user.nickname}`);
   }
+  async function logout(): Promise<void> {
+    try { if (token) await new PlayerOnlineClient(token).logout(); } finally { if (window.mitangDesktop) await window.mitangDesktop.clearPlayerSession(); else await removeClientValue("mitang-player-token"); setToken(null); setProfile(null); setNotice("已退出在线账户，离线游戏仍可继续"); }
+  }
+  function updateNotes(puzzleId: string, value: string): void { const next = { ...notes, [puzzleId]: value }; setNotes(next); void writeLocal("mitang-notes", next).catch(() => undefined); }
+  function toggleFavorite(puzzleId: string): void { const next = favorites.includes(puzzleId) ? favorites.filter((id) => id !== puzzleId) : [...favorites, puzzleId]; setFavorites(next); void writeLocal("mitang-favorites", next).catch(() => undefined); }
+  function fillQuestion(text: string): void { setQuestion(text); questionRef.current?.focus(); }
+  function updateSetting<K extends keyof AudioSettings>(key: K, value: AudioSettings[K]): void { setSettings((current) => ({ ...current, [key]: value })); }
 
+  const history = readLocal<LocalHistoryEntry[]>("mitang-history", []);
+  const formalAnswers = state?.answers.filter((answer) => answer.formal) ?? [];
+  const latestFormal = formalAnswers.at(-1);
+  const elapsedLabel = `${Math.floor(elapsedSeconds / 60)}:${String(elapsedSeconds % 60).padStart(2, "0")}`;
+  const phase = screen === "loading" ? "LOADING" : error ? "ERROR" : screen === "reveal" ? (reviewOpen ? "REVIEW" : "REVEAL") : screen === "menu" ? "READY" : showHint ? "HINT_MODAL" : showAnswer ? "FINAL_ANSWER_MODAL" : speaking ? (lastNarration.kind === "surface" ? "READING_SURFACE" : "ANSWERING") : busy ? "ANSWERING" : latestFormal ? "ANSWER_RESULT" : "READY";
+  const appStyle = { "--font-scale": settings.fontSize / 16 } as CSSProperties;
   return (
-    <div className={`app stage-${state?.atmosphereStage.toLowerCase() ?? "fog"}`}>
+    <div className={`app ${screen === "game" ? "in-game" : ""} stage-${state?.atmosphereStage.toLowerCase() ?? "fog"}`} style={appStyle} data-phase={phase} onPointerDown={() => audioRef.current?.effect("click")}>
       <div className="ambient" aria-hidden="true"><span /><span /><span /><span /><span /></div>
-      <header className="topbar">
-        <button className="brand" onClick={() => { clearSavedGame(); setScreen("menu"); }} aria-label="返回主菜单"><span className="brand-mark">汤</span><span><strong>谜汤</strong><small>LATERAL THINKING</small></span></button>
-        <div className="topbar-right"><span className="local-badge"><i />离线桌面版</span><span className="profile">{name.slice(0, 1) || "推"}</span></div>
+      <header className="topbar" inert={clueDrawerOpen || undefined}>
+        <button className="brand" onClick={() => setScreen("menu")} aria-label="返回主菜单"><span className="brand-mark">汤</span><span><strong>谜汤</strong><small>LATERAL THINKING</small></span></button>
+        {screen === "game" && state && puzzle && <div className="archive-context"><span className="archive-number">ARCHIVE · {puzzle.id.replace(/[^a-z0-9-]/gi, "").slice(-12).toUpperCase()}</span><strong>{puzzle.title}</strong><span className="mode-label">单人推理</span></div>}
+        <div className="topbar-right">
+          {(screen === "game" || clientSaveStatus !== "saved") && <span className={`save-badge save-${clientSaveStatus === "error" ? "error" : clientSaveStatus === "saving" ? "saving" : saveStatus}`} title={clientSaveStatus === "error" ? "设置、笔记或续玩入口写入失败，请检查磁盘权限" : undefined}><i />{clientSaveStatus === "error" ? "本机写入失败" : clientSaveStatus === "saving" ? "正在保存" : saveStatus === "saving" ? "保存中" : saveStatus === "error" ? "保存异常" : "已保存到本机"}</span>}
+          <button className={`icon-button ${musicPlaying ? "active" : ""}`} onClick={() => void toggleMusic()} aria-label={musicPlaying ? "暂停背景音乐" : "播放背景音乐"} title={musicPlaying ? "暂停背景音乐" : "播放背景音乐"}><span>{musicPlaying ? "♫" : "♪"}</span></button>
+          {screen === "game" && <button className={`icon-button ${speaking ? "active" : ""}`} onClick={toggleNarration} aria-label={speaking ? "暂停旁白" : "重播旁白"} title={speaking ? "暂停旁白" : "从头重播旁白"}><span>{speaking ? "Ⅱ" : "▷"}</span></button>}
+          <button className="ghost compact" onClick={() => setShowSettings(true)}>设置</button>
+          <button className="account-button" onClick={() => setShowAccount(true)} aria-label="账户菜单"><span className="profile">{(profile?.nickname || name).slice(0, 1) || "推"}</span><span>{profile ? profile.nickname : "离线访客"}</span><b>⌄</b></button>
+        </div>
       </header>
-
       {(error || notice) && <div className={`toast ${error ? "toast-error" : ""}`} role="status"><span>{error || notice}</span><button onClick={() => { setError(""); setNotice(""); }} aria-label="关闭提示">×</button></div>}
-
-      {screen === "menu" && <MainMenu canContinue={Boolean(savedGame())} onContinue={() => { const id = savedGame(); if (id) void resume(id); }} onLibrary={() => setScreen("library")} />}
-      {screen === "library" && <Library puzzles={puzzles} name={name} setName={setName} busy={busy} onBack={() => setScreen("menu")} onStart={(id) => void startGame(id)} />}
+      {subtitle && <div className="speech-bar" role="status"><span className="speech-label">旁白</span><p>{subtitle}</p><button onClick={dismissSpeech}>关闭</button></div>}
+      {screen === "menu" && <MainMenu canContinue={Boolean(savedGame())} onContinue={() => { const id = savedGame(); if (id) void resume(id); }} onLibrary={() => setScreen("library")} onTutorial={() => { const tutorial = puzzles.find((item) => item.isTutorial); if (tutorial) void startGame(tutorial.id); else setNotice("教学关正在加载，请稍候"); }} />}
+      {screen === "library" && <Library puzzles={puzzles} completed={completed} favorites={favorites} name={name} setName={setName} busy={busy} onBack={() => setScreen(savedGame() ? "game" : "menu")} onStart={(id) => void startGame(id)} onFavorite={toggleFavorite} />}
       {screen === "loading" && <div className="center-state"><div className="loader" /><h2>正在温汤…</h2><p>恢复场景与推理记录</p></div>}
-      {screen === "game" && state && puzzle && (
-        <main className="game-layout">
-          <section className="game-main">
-            <div className="scene-heading"><div><span className="eyebrow">个人挑战 · 本地规则主持</span><h1>{puzzle.title}</h1></div><div className="stage-pill"><span />{stageNames[state.atmosphereStage]}</div></div>
-            <article className="surface-card"><span className="card-label">汤 面</span><p>{puzzle.surface}</p><div className="surface-footer"><span>{puzzle.metadata.estimatedMinutes} 分钟 · {tasteNames[puzzle.metadata.taste]}</span><span>进度自动保存在本机</span></div></article>
-            <section className="conversation" aria-label="问答记录">
-              <div className="section-title"><h2>推理记录</h2><span>{state.answers.length} 次提问</span></div>
-              <div className="answer-feed" ref={feedRef}>
-                {state.answers.length === 0 ? <div className="empty-feed"><div className="empty-icon">?</div><h3>从第一个问题开始</h3><p>一次只问一个可以用“是 / 不是”回答的事实。</p><div className="suggestions">{puzzle.suggestedQuestions.map((item) => <button key={item} disabled={busy} onClick={() => setQuestion(item)}>{item}</button>)}</div></div> : state.answers.map((answer) => <div className="qa-row" key={answer.questionId}><div className="question-bubble"><small>你</small><p>{answer.question}</p></div><div className={`host-answer answer-${answer.outcome.toLowerCase()}`}><small>主持人</small><strong>{answer.displayAnswer}</strong>{answer.needsReview && <span>待复核</span>}</div></div>)}
-              </div>
-            </section>
-            <form className="question-form" onSubmit={(event) => void submitQuestion(event)}>
-              <div className="turn-line"><span><i />轮到你了</span><span>单人模式 · 不限时</span></div>
-              <div className="input-row"><input aria-label="输入封闭式问题" value={question} maxLength={200} disabled={busy} onChange={(event) => setQuestion(event.target.value)} placeholder="输入一个可以用是或不是回答的问题" /><button className="primary" disabled={busy || !question.trim()}>{busy ? "思考中…" : "提问"}<span>↗</span></button></div>
-              <p className="input-help">Enter 提交 · 避免“是谁 / 为什么 / 如何”等开放式问题</p>
-            </form>
+      {screen === "game" && state && puzzle && <main className="game-layout">
+        <SideRail active="game" inert={clueDrawerOpen || undefined} onGame={() => setScreen("game")} onLibrary={() => setScreen("library")} onSave={() => setShowSave(true)} onAchievements={() => setShowAchievements(true)} onSettings={() => setShowSettings(true)} />
+        <section className="game-main" inert={clueDrawerOpen || undefined}>
+          <div className="scene-heading"><div><span className="eyebrow">单人挑战 · 本地规则主持</span><h1>{puzzle.title}</h1><div className="scene-meta"><span>{difficultyNames[puzzle.metadata.difficulty]}</span><i />{tasteNames[puzzle.metadata.taste]}<i />约 {puzzle.metadata.estimatedMinutes} 分钟<i />本局 {elapsedLabel}</div></div><div className="scene-actions"><div className="stage-pill"><span />{stageNames[state.atmosphereStage]}</div><button ref={drawerTriggerRef} className="ghost compact clue-drawer-toggle" onClick={() => setClueDrawerOpen(true)}>线索册 {state.clues.length}/{state.totalClues}</button></div></div>
+          {puzzle.isTutorial && <TutorialGuide step={state.answers.length === 0 ? 1 : state.revealedHints.length === 0 ? 2 : 3} />}
+          <article className="surface-card"><div className="surface-title"><span className="card-label">汤 面</span><span className="surface-number">NO. {String(puzzles.findIndex((item) => item.id === puzzle.id) + 1).padStart(3, "0")}</span></div><p>{puzzle.surface}</p><div className="surface-footer"><div className="narration-controls"><button className={`text-button inline ${speaking ? "speaking" : ""}`} onClick={toggleNarration}>{speaking ? "暂停旁白" : "重播汤面"}</button><button className="text-button inline" onClick={toggleNarrationMute}>{settings.narrationMuted ? "旁白已静音" : "旁白静音"}</button><span className={`narration-status status-${narrationStatus}`}>{narrationStatus === "unavailable" ? "语音不可用 · 已显示文字" : narrationStatus === "muted" ? "已静音 · 文字可用" : narrationStatus === "speaking" ? "正在朗读" : narrationStatus === "paused" ? "朗读已停止 · 从头重播" : "系统语音 · 可重播"}</span></div><span>进度自动保存在本机</span></div></article>
+          <section className="latest-answer-section" aria-label="最新正式回答">
+            <div className="section-title"><h2>主持人回答</h2><span>{latestFormal ? "最新裁决" : "等待第一次提问"}</span></div>
+            {latestFormal ? <LatestAnswer answer={latestFormal} state={state} speaking={spokenAnswerId === latestFormal.questionId && speaking} narrationStatus={narrationStatus} onReplay={() => void narrate(latestFormal.displayAnswer, "answer", latestFormal.questionId)} /> : <div className="answer-waiting"><span>是 / 否 / 无法判断 / 不重要</span><p>用一个清晰的是非问题，打开推理的第一步。</p></div>}
           </section>
-
-          <aside className="side-panel">
-            <section className="clue-book"><div className="section-title"><h2>线索册</h2><span>{state.clueTexts.length} 条已确认</span></div>{state.clueTexts.length === 0 ? <div className="clue-empty"><span>◇</span><p>尚无确认线索</p><small>有效回答会自动沉淀到这里</small></div> : <ul>{state.clueTexts.map((clue, index) => <li key={clue}><span>{String(index + 1).padStart(2, "0")}</span><p>{clue}</p></li>)}</ul>}{state.revealedHints.map((hint) => <div className="hint-card" key={hint.level}><span>提示 {hint.level}</span><p>{hint.text}</p></div>)}</section>
-            <div className="action-panel"><button className="secondary" disabled={busy} onClick={() => void requestHint()}><span>提示</span><small>{state.players[0]?.hintPoints ?? 0} 点</small></button><button className="secondary" disabled={busy} onClick={() => setShowAnswer(true)}><span>提交汤底</span><small>完成推理</small></button><button className="text-button" disabled={busy} onClick={() => setShowGiveUp(true)}>放弃并查看真相</button></div>
-            <div className="rules-note"><strong>主持人守则</strong><p>回答只有“是 / 不是 / 是也不是 / 与此无关”。未知问题会要求拆分，不会凭空猜测。</p></div>
-          </aside>
-        </main>
-      )}
-
-      {screen === "reveal" && reveal && state && <Reveal reveal={reveal} state={state} onRestart={backToLibrary} onNext={nextPuzzle} hasNext={Boolean(puzzle && puzzles.findIndex((item) => item.id === puzzle.id) < puzzles.length - 1)} />}
-
+          <form className="question-form" onSubmit={(event) => void submitQuestion(event)}><div className="turn-line"><span><i />轮到你了</span><span>单人模式 · 不限时</span></div><div className="input-row"><input ref={questionRef} aria-label="输入封闭式问题" value={question} maxLength={200} disabled={busy} onChange={(event) => setQuestion(event.target.value)} placeholder="输入一个可以用是或否回答的问题" /><button className="primary" disabled={busy}>{busy ? "思考中…" : "提问"}<span>↗</span></button></div><p className="input-help">Enter 提交 · {question.length}/200 · 开放题会得到改写提示，不扣除提示点</p></form>
+          <section className="recommended-section" aria-label="推荐问题"><div className="section-title"><h2>推荐问法</h2><span>点击填入，不自动提交</span></div><div className="suggestions">{puzzle.suggestedQuestions.slice(0, 3).map((item, index) => <button key={item} disabled={busy} onClick={() => fillQuestion(item)}><span>0{index + 1}</span>{item}<b>↗</b></button>)}</div></section>
+          <section className="conversation" aria-label="问答记录"><div className="section-title"><h2>推理记录</h2><span>{formalAnswers.length} 次正式提问</span></div><div className="answer-feed" ref={feedRef}>
+            {state.answers.length === 0 ? <div className="empty-feed"><div className="empty-icon">?</div><h3>从第一个问题开始</h3><p>一次只确认一个事实，回答与线索会按顺序沉淀。</p></div> : state.answers.map((answer, index) => <AnswerRecord key={answer.questionId} answer={answer} index={index} state={state} spoken={spokenAnswerId === answer.questionId && speaking} onReplay={() => void narrate(answer.displayAnswer, "answer", answer.questionId)} />)}
+          </div></section>
+          <section className="notes-card"><div className="section-title"><h2>推理笔记</h2><span>自动保存 · 仅存本机 · 在线同步未开放</span></div><textarea aria-label="推理笔记" value={notes[puzzle.id] ?? ""} maxLength={5000} onChange={(event) => updateNotes(puzzle.id, event.target.value)} placeholder="记录人物关系、时间线和你自己的假设…" /><div className="notes-footer"><span>{(notes[puzzle.id] ?? "").length} / 5000</span><button className="text-button inline" disabled={!notes[puzzle.id]} onClick={() => { if (window.confirm("清空这道题的本地推理笔记？")) updateNotes(puzzle.id, ""); }}>清空笔记</button></div></section>
+        </section>
+        {clueDrawerOpen && <button className="drawer-backdrop" aria-label="关闭线索册" onClick={() => setClueDrawerOpen(false)} />}
+        <aside ref={drawerRef} className={`side-panel ${clueDrawerOpen ? "open" : ""}`} role={drawerHidden ? "dialog" : undefined} aria-modal={drawerHidden ? true : undefined} aria-label="线索册" aria-hidden={drawerHidden || undefined} inert={drawerHidden || undefined}>
+          <div className="drawer-heading"><strong>线索册</strong><button className="icon-button drawer-close" onClick={() => setClueDrawerOpen(false)} aria-label="关闭线索册">×</button></div>
+          <ClueBook state={state} />
+          <StoryTimeline state={state} />
+          <div className="action-panel"><button className="secondary" disabled={busy || state.nextHintCost === 0} onClick={openHint}><span>请求提示</span><small>{state.players[0]?.hintPoints ?? 0} 点 · 消耗 {state.nextHintCost || "—"}</small></button><button className="secondary" disabled={busy} onClick={() => setShowAnswer(true)}><span>提交汤底</span><small>完成推理</small></button><button className="text-button" disabled={busy} onClick={() => setShowGiveUp(true)}>放弃并查看真相</button></div>
+          <MusicPanel playing={musicPlaying} muted={settings.masterMuted} volume={settings.musicVolume} scene={screen} onToggle={() => void toggleMusic()} onMute={() => { updateSetting("masterMuted", !settings.masterMuted); }} onVolume={(value) => updateSetting("musicVolume", value)} />
+          <div className="rules-note"><strong>主持人守则</strong><p>正式回答只有“是 / 否 / 无法判断 / 不重要”。开放题和多重问题会单独提示，不作为正式裁决。</p></div>
+        </aside>
+      </main>}
+      {screen === "reveal" && reveal && state && <Reveal reveal={reveal} state={state} puzzle={puzzle} seconds={elapsedSeconds} onRestart={backToLibrary} onNext={nextPuzzle} hasNext={Boolean(puzzle && puzzles.findIndex((item) => item.id === puzzle.id) < puzzles.length - 1)} onRead={() => void narrate(reveal.solution, "reveal")} onReplay={(answer) => void narrate(answer, "answer")} reviewOpen={reviewOpen} onReview={setReviewOpen} />}
+      {showHint && state && <Modal title="请求一条提示" onClose={() => setShowHint(false)}><p className="modal-intro">提示会直接加入线索册，并计入本局统计。当前剩余 {state.players[0]?.hintPoints ?? 0} 点，本次消耗 {state.nextHintCost} 点。</p><div className="modal-footer"><button className="ghost" onClick={() => setShowHint(false)}>再想想</button><button className="primary" disabled={busy} onClick={() => void requestHint()}>{busy ? "整理中…" : `使用 ${state.nextHintCost} 点提示`}</button></div></Modal>}
+      {showSave && state && puzzle && <Modal title="本地存档" onClose={() => setShowSave(false)}><div className="save-summary"><span className="save-symbol">▣</span><div><h3>{puzzle.title}</h3><p>单人推理 · {state.answers.filter((answer) => answer.formal).length} 次提问 · {state.clues.length} 条线索</p><small>最后保存：{new Date(state.updatedAt).toLocaleString("zh-CN")}</small></div><b>{saveStatus === "saved" ? "已保存" : saveStatus === "saving" ? "保存中" : "需检查"}</b></div><p className="modal-intro">游戏、笔记和偏好仅保存在这台电脑。离线模式下可持续游玩；云存档与跨设备同步尚未开放。</p><div className="modal-footer"><button className="ghost" onClick={() => { setShowSave(false); setScreen("library"); }}>前往汤库</button><button className="primary" onClick={() => setShowSave(false)}>继续本局</button></div></Modal>}
+      {showAchievements && <Modal title="推理档案" onClose={() => setShowAchievements(false)}><AchievementSummary puzzles={puzzles} completed={completed} favorites={favorites} history={history} /></Modal>}
       {showAnswer && <Modal title="提交你的汤底" onClose={() => setShowAnswer(false)}><p className="modal-intro">请还原完整因果链，而不只是猜中一个关键词。</p><form onSubmit={(event) => void submitFinal(event)}><textarea autoFocus aria-label="完整汤底答案" value={finalAnswer} onChange={(event) => setFinalAnswer(event.target.value)} maxLength={3000} placeholder="谁？发生了什么？为什么？关键证据是什么？" /><div className="modal-footer"><span>{finalAnswer.length} / 3000</span><button type="button" className="ghost" onClick={() => setShowAnswer(false)}>再想想</button><button className="primary" disabled={busy || !finalAnswer.trim()}>{busy ? "判定中…" : "提交判定"}</button></div></form></Modal>}
       {showGiveUp && <Modal title="要放弃本局吗？" onClose={() => setShowGiveUp(false)}><p className="modal-intro">汤底将被揭晓，本局会记录为放弃。</p><div className="modal-footer"><button className="ghost" onClick={() => setShowGiveUp(false)}>继续推理</button><button className="danger" disabled={busy} onClick={() => void giveUp()}>揭晓真相</button></div></Modal>}
+      {showSettings && <SettingsModal settings={settings} update={updateSetting} voices={voices} storage={storage} clientSaveStatus={clientSaveStatus} onRefreshStorage={() => void api.health().then((health) => setStorage(health.storage))} onMaintenance={async (action) => { await api.maintainStorage(action); if (action === "clear") await clearSavedGame(); setScreen("menu"); const health = await api.health(); setStorage(health.storage); setNotice(action === "clear" ? "本地存档已清空" : "已从备份恢复存档"); }} onClose={() => setShowSettings(false)} />}
+      {showAccount && <AccountModal profile={profile} busy={busy} onClose={() => setShowAccount(false)} onLogin={login} onLogout={() => void logout()} onRegister={async (email, nickname, password) => { await new PlayerOnlineClient(null).register(email, nickname, password); }} onVerify={async (value) => { await new PlayerOnlineClient(null).verify(extractVerificationToken(value)); setNotice("邮箱验证成功，请登录"); }} onResetRequest={async (email) => { await new PlayerOnlineClient(null).resetRequest(email); }} onReset={async (value, password) => { await new PlayerOnlineClient(null).reset(extractVerificationToken(value), password); }} onAuthenticated={authenticated} />}
     </div>
   );
 }
 
-function MainMenu({ canContinue, onContinue, onLibrary }: { canContinue: boolean; onContinue: () => void; onLibrary: () => void }) {
-  return <main className="main-menu"><section className="menu-hero"><span className="eyebrow">一碗汤 · 一个未被说出的真相</span><h1>谜汤</h1><p>在雨声里提问，在规则中推理。<br />完整离线单人体验，进度自动保存在本机。</p><div className="menu-actions"><button className="primary" onClick={onLibrary}>开始推理 <span>→</span></button><button className="secondary" disabled={!canContinue} onClick={onContinue}>继续上局</button></div></section><section className="mode-panel"><div className="section-title"><h2>游戏模式</h2><span>V1 离线版</span></div><button className="mode-card active" onClick={onLibrary}><span className="mode-icon">独</span><span><strong>单人推理</strong><small>本地题库 · 规则主持 · 自动存档</small></span><b>已启用</b></button>{[["多人联机", "尚需房间服务与同步协议"], ["在线 AI 主持", "尚需模型适配与安全裁决"], ["语音游玩", "尚需语音识别与播放适配"], ["创意工坊", "尚需 UGC 审核与版本管理"]].map(([title, detail]) => <button className="mode-card" key={title} disabled><span className="mode-icon">{title?.slice(0, 1) ?? "未"}</span><span><strong>{title ?? "未来模式"}</strong><small>{detail}</small></span><b>尚未启用</b></button>)}</section></main>;
+function MainMenu({ canContinue, onContinue, onLibrary, onTutorial }: { canContinue: boolean; onContinue: () => void; onLibrary: () => void; onTutorial: () => void }) {
+  return <main className="main-menu"><section className="menu-hero"><span className="eyebrow">一碗汤 · 一个未被说出的真相</span><h1>谜汤</h1><p>在雨声里提问，在规则中推理。<br />完整离线单人体验，进度自动保存在本机。</p><div className="menu-actions"><button className="primary" onClick={onLibrary}>开始推理 <span>→</span></button><button className="secondary" disabled={!canContinue} onClick={onContinue}>继续上局</button><button className="ghost" onClick={onTutorial}>新手教学</button></div></section><section className="mode-panel"><div className="section-title"><h2>游戏模式</h2><span>V0.2 离线版</span></div><button className="mode-card active" onClick={onLibrary}><span className="mode-icon">独</span><span><strong>单人推理</strong><small>本地题库 · 规则主持 · 自动存档</small></span><b>已启用</b></button>{[["多人联机", "尚需房间服务与同步协议"], ["在线 AI 主持", "尚需模型适配与安全裁决"], ["语音游玩", "尚需语音识别适配"], ["创意工坊", "尚需 UGC 审核与版本管理"]].map(([title, detail]) => <button className="mode-card" key={title} disabled><span className="mode-icon">{title?.slice(0, 1) ?? "未"}</span><span><strong>{title ?? "未来模式"}</strong><small>{detail}</small></span><b>尚未启用</b></button>)}</section></main>;
 }
 
-function Library({ puzzles, name, setName, busy, onBack, onStart }: { puzzles: PublicPuzzle[]; name: string; setName: (value: string) => void; busy: boolean; onBack: () => void; onStart: (puzzleId: string) => void }) {
+function SideRail({ active, inert, onGame, onLibrary, onSave, onAchievements, onSettings }: { active: string; inert?: boolean; onGame: () => void; onLibrary: () => void; onSave: () => void; onAchievements: () => void; onSettings: () => void }) {
+  const items = [{ id: "game", label: "游戏", icon: "汤", action: onGame }, { id: "library", label: "汤库", icon: "库", action: onLibrary }, { id: "save", label: "存档", icon: "存", action: onSave }, { id: "achievements", label: "成就", icon: "章", action: onAchievements }, { id: "settings", label: "设置", icon: "设", action: onSettings }];
+  return <nav className="side-rail" aria-label="主导航" inert={inert}>{items.map((item) => <button key={item.id} className={active === item.id ? "active" : ""} onClick={item.action} aria-label={item.label} title={item.label}><span>{item.icon}</span><small>{item.label}</small></button>)}</nav>;
+}
+
+function answerExplanation(answer: PublicAnswer): string {
+  if (answer.outcome === "PARTIAL") return "旧版历史裁决保留原文，不计入 V0.2 正式回答。";
+  if (!answer.formal) return "这条输入需要改写，尚未形成正式裁决。";
+  if (answer.outcome === "YES") return "该事实得到题目规则支持，可以纳入推理。";
+  if (answer.outcome === "NO") return "题目规则不支持这一假设，可以排除相应方向。";
+  if (answer.outcome === "UNDETERMINED") return "现有汤面不足以判断，需要继续寻找关联事实。";
+  if (answer.outcome === "IRRELEVANT") return "这个问题与当前真相无关，不会形成新的关键线索。";
+  return "主持人依据题目规则给出了本次回答。";
+}
+
+function firstDiscovery(state: PublicGameState, answer: PublicAnswer): string[] {
+  const index = state.answers.findIndex((item) => item.questionId === answer.questionId);
+  return (answer.eyeIds ?? []).filter((id) => state.answers.slice(0, Math.max(0, index)).every((previous) => !previous.eyeIds?.includes(id)));
+}
+
+function answerTime(value: string): string {
+  const date = new Date(value); return Number.isFinite(date.getTime()) ? date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "--:--";
+}
+
+function LatestAnswer({ answer, state, speaking, narrationStatus, onReplay }: { answer: PublicAnswer; state: PublicGameState; speaking: boolean; narrationStatus: NarrationStatus; onReplay: () => void }) {
+  const newEyes = firstDiscovery(state, answer);
+  return <article className={`latest-answer answer-${answer.outcome.toLowerCase()}`}><div className="answer-emblem">{answer.displayAnswer.slice(0, 1)}</div><div className="answer-content"><div className="answer-kicker"><span>主持人 · 正式回答</span><time>{answerTime(answer.answeredAt)}</time></div><strong>{answer.displayAnswer}</strong><p>{answerExplanation(answer)}</p><div className="answer-feedback">{newEyes.length > 0 ? <span className="clue-hit">命中汤眼 · 新增 {newEyes.length} 条线索</span> : <span>已纳入推理记录</span>}</div></div><div className="answer-audio"><button className="text-button inline" onClick={onReplay}>↻ 回放回答</button><span>{speaking ? "正在朗读" : narrationStatus === "unavailable" ? "语音不可用 · 文字已显示" : narrationStatus === "muted" ? "旁白已静音" : narrationStatus === "paused" ? "朗读已暂停" : "系统语音"}</span></div></article>;
+}
+
+function AnswerRecord({ answer, index, state, spoken, onReplay }: { answer: PublicAnswer; index: number; state: PublicGameState; spoken: boolean; onReplay: () => void }) {
+  const eyes = firstDiscovery(state, answer); const categories = [...new Set((answer.eyeIds ?? []).map((id) => state.clues.find((clue) => clue.id === id)?.category).filter((value): value is ClueCategory => Boolean(value)))];
+  return <article className={`answer-record ${answer.formal ? "formal" : "informal"}`}><div className="record-head"><span className="record-index">#{String(index + 1).padStart(2, "0")}</span><time>{answerTime(answer.answeredAt)}</time><span className="record-category">{categories.length ? `${categories.join(" / ")}线索` : answer.formal ? "规则裁决" : "输入提示"}</span><strong className={`answer-${answer.outcome.toLowerCase()}`}>{answer.displayAnswer}</strong></div><p className="record-question">{answer.question}</p><div className="record-foot"><span>{eyes.length ? `首次发现 ${eyes.length} 个汤眼` : answerExplanation(answer)}</span><button className="text-button inline" onClick={onReplay}>{spoken ? "Ⅱ 正在朗读" : "↻ 回放"}</button></div></article>;
+}
+
+function ClueBook({ state }: { state: PublicGameState }) {
+  const [category, setCategory] = useState<"全部" | ClueCategory>("全部");
+  const categories: ("全部" | ClueCategory)[] = ["全部", "人物", "地点", "时间", "物件"];
+  const visible = state.clueProgress.filter((clue) => category === "全部" || clue.category === category);
+  const percent = state.totalClues ? Math.round(state.clues.length / state.totalClues * 100) : 0;
+  return <section className="clue-book"><div className="clue-progress"><div className="progress-ring" style={{ "--progress": `${percent * 3.6}deg` } as CSSProperties}><span>{percent}<small>%</small></span></div><div><h2>线索册</h2><p>{state.clues.length} / {state.totalClues} 条已确认</p><small>{state.atmosphereStage === "TRUTH" ? "真相已近在眼前" : "有效回答会自动沉淀线索"}</small></div></div><div className="clue-filters" aria-label="线索分类筛选">{categories.map((item) => <button key={item} className={category === item ? "active" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="clue-list">{visible.map((entry, index) => { const clue = state.clues.find((item) => item.id === entry.id); const discovery = state.answers.find((answer) => answer.eyeIds?.includes(entry.id)); return <article className={`clue-entry ${entry.discovered ? "discovered" : "locked"}`} key={entry.id}><div className="clue-entry-top"><span>{entry.discovered ? String(index + 1).padStart(2, "0") : "◇"}</span><b>{entry.category}</b>{entry.required && <small>{entry.discovered ? "关键汤眼" : "关键线索 · 待发现"}</small>}</div>{clue ? <><p>{clue.text}</p><details><summary>首次发现于</summary><span>{discovery ? `“${discovery.question}” → ${discovery.displayAnswer}` : "历史存档未记录关联问题"}</span></details></> : <p className="locked-text">尚未确认的线索</p>}</article>; })}{visible.length === 0 && <p className="clue-empty">此分类暂无线索。</p>}</div>{state.revealedHints.map((hint) => <div className="hint-card" key={hint.level}><span>提示 {hint.level}</span><p>{hint.text}</p></div>)}</section>;
+}
+
+function StoryTimeline({ state }: { state: PublicGameState }) {
+  const steps = [{ title: "汤面展开", detail: "你读到了表面事实", done: true, current: state.answers.length === 0 }, { title: "开始提问", detail: `${state.answers.filter((answer) => answer.formal).length} 次正式提问`, done: state.answers.length > 0, current: state.answers.length > 0 && state.clues.length === 0 }, { title: "线索浮现", detail: `${state.clues.length} 条线索已确认`, done: state.clues.length > 0, current: state.clues.length > 0 && state.atmosphereStage !== "TRUTH" }, { title: "接近真相", detail: state.atmosphereStage === "TRUTH" ? "关键汤眼已经集齐" : "仍有关键事实未被发现", done: state.atmosphereStage === "TRUTH", current: state.atmosphereStage === "TRUTH" }];
+  return <section className="story-timeline"><div className="section-title"><h2>故事进程</h2><span>{new Date().toLocaleDateString("zh-CN", { month: "2-digit", day: "2-digit" })}</span></div><ol>{steps.map((step) => <li key={step.title} className={`${step.done ? "done" : ""} ${step.current ? "current" : ""}`}><i>{step.done ? "✓" : "·"}</i><div><strong>{step.title}</strong><span>{step.detail}</span></div>{step.current && <small>此刻</small>}</li>)}</ol></section>;
+}
+
+function MusicPanel({ playing, muted, volume, scene, onToggle, onMute, onVolume }: { playing: boolean; muted: boolean; volume: number; scene: Screen; onToggle: () => void; onMute: () => void; onVolume: (value: number) => void }) {
+  return <section className="music-panel"><div className="music-heading"><span className="music-icon">♫</span><div><strong>{scene === "reveal" ? "真相余韵" : "雨夜书房"}</strong><small>{muted ? "音乐已静音" : playing ? "正在播放 · 循环" : "音乐已暂停"}</small></div><button className="icon-button" onClick={onToggle} aria-label={playing ? "暂停音乐" : "播放音乐"}>{playing ? "Ⅱ" : "▷"}</button></div><label className="range-line"><span>音乐</span><input aria-label="背景音乐音量" type="range" min="0" max="1" step="0.05" value={volume} onChange={(event) => onVolume(Number(event.target.value))} /><b>{Math.round(volume * 100)}%</b></label><button className="text-button inline" onClick={onMute}>{muted ? "取消音乐静音" : "音乐静音"}</button></section>;
+}
+
+function AchievementSummary({ puzzles, completed, favorites, history }: { puzzles: PublicPuzzle[]; completed: string[]; favorites: string[]; history: LocalHistoryEntry[] }) {
+  const wins = history.filter((entry) => entry.result === "WIN").length; const noHintWins = history.filter((entry) => entry.result === "WIN" && entry.hints === 0).length;
+  return <div className="achievement-summary"><div className="stats-grid"><div><strong>{completed.length}</strong><span>完成档案</span></div><div><strong>{wins}</strong><span>成功还原</span></div><div><strong>{favorites.length}</strong><span>收藏题目</span></div><div><strong>{noHintWins}</strong><span>无提示通关</span></div></div><div className="achievement-list"><h3>已解锁</h3>{completed.length > 0 && <p><b>初尝真相</b><span>完成第一道谜题</span></p>}{noHintWins > 0 && <p><b>纯粹的推理</b><span>不使用提示成功还原汤底</span></p>}{completed.length === 0 && noHintWins === 0 && <p className="muted">完成谜题后，这里会记录你的本地推理成就。</p>}</div><div className="achievement-list"><h3>完成记录</h3>{history.slice(-5).reverse().map((entry) => <p key={`${entry.puzzleId}-${entry.at}`}><b>{puzzles.find((item) => item.id === entry.puzzleId)?.title ?? "已完成谜题"}</b><span>{entry.result === "WIN" ? "成功还原" : "已揭晓"} · {entry.questions} 问 · {Math.floor(entry.seconds / 60)}:{String(entry.seconds % 60).padStart(2, "0")}</span></p>)}{history.length === 0 && <p className="muted">尚无完成记录。</p>}</div></div>;
+}
+
+function TutorialGuide({ step }: { step: number }) {
+  const content = step === 1 ? ["第一步 · 读汤面", "汤面只说出了表面事实。试着问一个能用“是 / 否”确认的细节，推荐问题可以直接填入。"] : step === 2 ? ["第二步 · 整理线索", "正式回答会自动归入人物、地点、时间或物件。需要时使用提示，但会记录提示次数。"] : ["第三步 · 还原汤底", "把人物、动机和关键行动串成完整因果链，再提交汤底。无法判断与不重要是两种不同回答。"];
+  return <div className="tutorial-guide"><span>教学</span><div><strong>{content[0]}</strong><p>{content[1]}</p></div></div>;
+}
+
+function Library({ puzzles, completed, favorites, name, setName, busy, onBack, onStart, onFavorite }: { puzzles: PublicPuzzle[]; completed: string[]; favorites: string[]; name: string; setName: (value: string) => void; busy: boolean; onBack: () => void; onStart: (puzzleId: string) => void; onFavorite: (puzzleId: string) => void }) {
   const [selectedId, setSelectedId] = useState(puzzles[0]?.id ?? "");
-  const selected = puzzles.find((item) => item.id === selectedId) ?? puzzles[0];
-  return <main className="puzzle-library"><div className="library-heading"><div><span className="eyebrow">选择今晚的一碗汤</span><h1>汤库</h1></div><button className="ghost" onClick={onBack}>返回主菜单</button></div><div className="puzzle-grid">{puzzles.map((item) => <button key={item.id} className={`puzzle-card ${selected?.id === item.id ? "selected" : ""}`} onClick={() => setSelectedId(item.id)}><span className="puzzle-card-top"><b>{difficultyNames[item.metadata.difficulty]}</b><small>{tasteNames[item.metadata.taste]} · {item.metadata.ageRating}</small></span><h2>{item.title}</h2><p>{item.surface}</p><span className="puzzle-card-footer">约 {item.metadata.estimatedMinutes} 分钟 <i>{selected?.id === item.id ? "已选择" : "选择"}</i></span></button>)}</div><section className="start-card library-start"><div className="start-card-top"><span className="eyebrow">个人挑战</span><span className="ai-tag">本地规则主持</span></div>{selected ? <><div className="puzzle-title"><div><h2>{selected.title}</h2><p>{selected.surface}</p></div><div className="difficulty">{difficultyNames[selected.metadata.difficulty]}</div></div><div className="tags"><span>{tasteNames[selected.metadata.taste]}</span><span>{selected.metadata.ageRating}</span><span>{selected.metadata.playerCount.min}–{selected.metadata.playerCount.max} 人</span><span>约 {selected.metadata.estimatedMinutes} 分钟</span></div><label className="name-field">你的称呼<input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} placeholder="输入称呼" /></label><button className="primary start-button" disabled={busy || !selected} onClick={() => onStart(selected.id)}>{busy ? "正在准备…" : "开始推理"}<span>→</span></button><small className="privacy-note">无需联网 · 进度仅保存在本机</small></> : <div className="loading-puzzle"><div className="loader" /><p>正在读取题库…</p></div>}</section></main>;
+  const [genre, setGenre] = useState("all"); const [difficulty, setDifficulty] = useState("all"); const [taste, setTaste] = useState("all"); const [duration, setDuration] = useState("all"); const [completion, setCompletion] = useState("all");
+  const filtered = puzzles.filter((item) => (genre === "all" || item.metadata.genres.includes(genre as PublicPuzzle["metadata"]["genres"][number])) && (difficulty === "all" || item.metadata.difficulty === difficulty) && (taste === "all" || item.metadata.taste === taste) && (duration === "all" || (duration === "short" ? item.metadata.estimatedMinutes <= 10 : duration === "medium" ? item.metadata.estimatedMinutes <= 15 : item.metadata.estimatedMinutes > 15)) && (completion === "all" || (completion === "done" ? completed.includes(item.id) : !completed.includes(item.id))));
+  const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0];
+  return <main className="puzzle-library"><div className="library-heading"><div><span className="eyebrow">选择今晚的一碗汤</span><h1>汤库 <small>{filtered.length} 道</small></h1></div><button className="ghost" onClick={onBack}>返回主菜单</button></div><div className="filter-bar"><label>题材<select value={genre} onChange={(event) => setGenre(event.target.value)}><option value="all">全部</option>{Object.entries(genreNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><label>难度<select value={difficulty} onChange={(event) => setDifficulty(event.target.value)}><option value="all">全部</option>{Object.entries(difficultyNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><label>口味<select value={taste} onChange={(event) => setTaste(event.target.value)}><option value="all">全部</option>{Object.entries(tasteNames).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label><label>时长<select value={duration} onChange={(event) => setDuration(event.target.value)}><option value="all">全部</option><option value="short">10 分钟内</option><option value="medium">15 分钟内</option><option value="long">15 分钟以上</option></select></label><label>状态<select value={completion} onChange={(event) => setCompletion(event.target.value)}><option value="all">全部</option><option value="done">已通关</option><option value="new">未通关</option></select></label></div><div className="puzzle-grid">{filtered.map((item) => <button key={item.id} className={`puzzle-card ${selected?.id === item.id ? "selected" : ""}`} onClick={() => setSelectedId(item.id)}><span className="puzzle-card-top"><b>{item.isTutorial ? "教学" : difficultyNames[item.metadata.difficulty]}</b><small>{tasteNames[item.metadata.taste]} · {completed.includes(item.id) ? "已通关" : item.metadata.ageRating}</small></span><h2>{item.title}</h2><p>{item.surface}</p><span className="puzzle-card-footer">约 {item.metadata.estimatedMinutes} 分钟 <i>{selected?.id === item.id ? "已选择" : "选择"}</i></span></button>)}{filtered.length === 0 && <div className="empty-library">没有符合条件的题目，请调整筛选。</div>}</div><section className="start-card library-start"><div className="start-card-top"><span className="eyebrow">个人挑战</span><span className="ai-tag">本地规则主持</span></div>{selected ? <><div className="puzzle-title"><div><h2>{selected.title}</h2><p>{selected.surface}</p></div><div className="difficulty">{difficultyNames[selected.metadata.difficulty]}</div></div><div className="tags"><span>{tasteNames[selected.metadata.taste]}</span><span>{selected.metadata.ageRating}</span><span>约 {selected.metadata.estimatedMinutes} 分钟</span>{selected.metadata.genres.map((id) => <span key={id}>{genreNames[id]}</span>)}</div><div className="library-selection-actions"><span>已收藏 {favorites.filter((id) => puzzles.some((item) => item.id === id)).length} 道</span><button className="ghost compact" onClick={() => onFavorite(selected.id)}>{favorites.includes(selected.id) ? "★ 取消收藏" : "☆ 收藏本题"}</button></div><label className="name-field">你的称呼<input value={name} maxLength={40} onChange={(event) => setName(event.target.value)} placeholder="输入称呼" /></label><button className="primary start-button" disabled={busy || !selected} onClick={() => onStart(selected.id)}>{busy ? "正在准备…" : "开始推理"}<span>→</span></button><small className="privacy-note">无需联网 · 进度仅保存在本机 · 不限时</small></> : <div className="loading-puzzle"><p>请选择一道题目</p></div>}</section></main>;
 }
 
-function Reveal({ reveal, state, onRestart, onNext, hasNext }: { reveal: RevealPayload; state: PublicGameState; onRestart: () => void; onNext: () => void; hasNext: boolean }) {
-  return <main className="reveal-page"><div className="reveal-heading"><span className="eyebrow">{reveal.result === "WIN" ? "真相大白" : "本局结束"}</span><h1>{reveal.title}</h1><p>{reveal.result === "WIN" ? "你已还原完整因果链" : "真相已揭晓，下一次会走得更远"}</p></div><div className="reveal-grid"><article className="solution-card"><span className="card-label">完 整 汤 底</span><p>{reveal.solution}</p></article><aside className="review-card"><div className="section-title"><h2>关键汤眼</h2><span>{reveal.keyEyes.filter((eye) => eye.hit).length} / {reveal.keyEyes.length}</span></div>{reveal.keyEyes.map((eye, index) => <div className={`eye-review ${eye.hit ? "hit" : ""}`} key={eye.clueText}><span>{eye.hit ? "✓" : index + 1}</span><p>{eye.clueText}</p></div>)}<div className="review-stats"><div><strong>{state.answers.length}</strong><span>提问次数</span></div><div><strong>{state.revealedHints.length}</strong><span>使用提示</span></div></div></aside></div><details className="replay"><summary>查看完整问答回放</summary>{reveal.answers.map((answer) => <div key={answer.questionId}><span>{answer.question}</span><strong>{answer.displayAnswer}</strong></div>)}</details><div className="reveal-actions"><button className="primary" onClick={hasNext ? onNext : onRestart}>{hasNext ? "下一碗汤" : "返回汤库"} <span>→</span></button><button className="ghost" onClick={onRestart}>返回汤库</button></div></main>;
+function Reveal({ reveal, state, puzzle, seconds, onRestart, onNext, hasNext, onRead, onReplay, reviewOpen, onReview }: { reveal: RevealPayload; state: PublicGameState; puzzle: PublicPuzzle | null; seconds: number; onRestart: () => void; onNext: () => void; hasNext: boolean; onRead: () => void; onReplay: (text: string) => void; reviewOpen: boolean; onReview: (open: boolean) => void }) {
+  const formal = state.answers.filter((answer) => answer.formal).length; const hints = state.revealedHints.length;
+  return <main className="reveal-page"><div className="reveal-heading"><span className="eyebrow">{reveal.result === "WIN" ? "真相大白" : "本局结束"}</span><h1>{reveal.title}</h1><p>{reveal.result === "WIN" ? "你已还原完整因果链" : "真相已揭晓，下一次会走得更远"}</p><button className="ghost" onClick={onRead}>朗读汤底</button></div><div className="stats-grid"><div><strong>{formal}</strong><span>正式提问</span></div><div><strong>{hints}</strong><span>使用提示</span></div><div><strong>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</strong><span>本局用时</span></div><div><strong>{hints === 0 ? "是" : "否"}</strong><span>无提示通关</span></div></div><div className="reveal-grid"><article className="solution-card"><span className="card-label">完 整 汤 底</span><p>{reveal.solution}</p>{puzzle && <small>本局题目：{puzzle.title}</small>}</article><aside className="review-card"><div className="section-title"><h2>关键汤眼</h2><span>{reveal.keyEyes.filter((eye) => eye.hit).length} / {reveal.keyEyes.length}</span></div>{reveal.keyEyes.map((eye, index) => <div className={`eye-review ${eye.hit ? "hit" : ""}`} key={eye.clueText}><span>{eye.hit ? "✓" : index + 1}</span><p>{eye.clueText}</p></div>)}</aside></div><details className="replay" open={reviewOpen}><summary onClick={(event) => { event.preventDefault(); onReview(!reviewOpen); }}>查看完整问答回放</summary>{reveal.answers.map((answer) => <div key={answer.questionId}><span>{answer.question}</span><button onClick={() => onReplay(answer.displayAnswer)}>{answer.displayAnswer} ↻</button></div>)}</details><div className="reveal-actions"><button className="primary" onClick={hasNext ? onNext : onRestart}>{hasNext ? "下一碗汤" : "返回汤库"} <span>→</span></button><button className="ghost" onClick={onRestart}>返回汤库</button></div></main>;
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    const handler = (event: KeyboardEvent): void => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    const previous = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>("input, textarea, button, select")?.focus();
+    const handler = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") onClose();
+      if (event.key === "Tab" && ref.current) {
+        const focusable = [...ref.current.querySelectorAll<HTMLElement>("button:not(:disabled), input, textarea, select")];
+        const first = focusable[0], last = focusable.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+      }
+    };
+    window.addEventListener("keydown", handler); return () => { window.removeEventListener("keydown", handler); previous?.focus(); };
   }, [onClose]);
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal" role="dialog" aria-modal="true" aria-label={title}><div className="modal-title"><h2>{title}</h2><button onClick={onClose} aria-label="关闭">×</button></div>{children}</section></div>;
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal" ref={ref} role="dialog" aria-modal="true" aria-label={title}><div className="modal-title"><h2>{title}</h2><button onClick={onClose} aria-label="关闭">×</button></div>{children}</section></div>;
+}
+
+function SettingsModal({ settings, update, voices, storage, clientSaveStatus, onRefreshStorage, onMaintenance, onClose }: { settings: AudioSettings; update: <K extends keyof AudioSettings>(key: K, value: AudioSettings[K]) => void; voices: { name: string; lang: string }[]; storage?: StorageHealth; clientSaveStatus: ClientStorageStatus; onRefreshStorage: () => void; onMaintenance: (action: "recover" | "clear") => Promise<void>; onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const maintain = async (action: "recover" | "clear"): Promise<void> => { if (action === "clear" && !window.confirm("确定清空全部本地存档吗？此操作不可撤销。建议先恢复备份。")) return; setBusy(true); try { await onMaintenance(action); } finally { setBusy(false); } };
+  return <Modal title="设置与诊断" onClose={onClose}><div className="settings-grid"><section><h3>声音</h3><label className="check-line"><input type="checkbox" checked={settings.masterMuted} onChange={(event) => update("masterMuted", event.target.checked)} />总静音</label><label className="check-line"><input type="checkbox" checked={settings.narrationMuted} onChange={(event) => update("narrationMuted", event.target.checked)} />旁白静音</label>{([["musicVolume", "背景音乐"], ["sfxVolume", "提示音效"], ["narrationVolume", "旁白音量"]] as const).map(([key, label]) => <label className="range-line" key={key}><span>{label}</span><input type="range" min="0" max="1" step="0.05" value={settings[key]} onChange={(event) => update(key, Number(event.target.value))} /><b>{Math.round(settings[key] * 100)}%</b></label>)}</section><section><h3>系统语音</h3><label className="range-line"><span>语速</span><input type="range" min="0.6" max="1.6" step="0.1" value={settings.voiceRate} onChange={(event) => update("voiceRate", Number(event.target.value))} /><b>{settings.voiceRate.toFixed(1)}×</b></label><label className="select-line">系统音色<select value={settings.voiceName} onChange={(event) => update("voiceName", event.target.value)}><option value="">系统默认（中文优先）</option>{voices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} · {voice.lang}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={settings.autoReadReveal} onChange={(event) => update("autoReadReveal", event.target.checked)} />揭晓时自动朗读汤底</label><small>语音由 Windows 系统音色离线合成；不可用时自动降级为文字。</small></section><section><h3>显示与舒适度</h3><label className="check-line"><input type="checkbox" checked={settings.reduceMotion} onChange={(event) => update("reduceMotion", event.target.checked)} />减少动态效果与刺激音效</label><label className="range-line"><span>字号</span><input type="range" min="14" max="22" step="1" value={settings.fontSize} onChange={(event) => update("fontSize", Number(event.target.value))} /><b>{settings.fontSize}px</b></label></section><section><h3>本地存档</h3><p className={`storage-status ${storage?.ok === false ? "bad" : ""}`}>{storage ? storage.ok ? "存档结构正常" : `存档异常：${storage.error ?? "未知错误"}` : "正在检查存档…"}</p><small>{storage?.hasBackup ? "已发现上次有效备份。" : "暂无备份。完成一次操作后会自动生成。"} 存档位于 Electron userData/save，不会上传。</small><p className={`storage-status ${clientSaveStatus === "error" ? "bad" : ""}`}>设置与笔记：{clientSaveStatus === "error" ? "写入失败，请检查磁盘权限；当前页面内容尚未丢失" : clientSaveStatus === "saving" ? "正在写入本机" : "已写入本机"}</p><small>诊断仅记录脱敏事件与错误，不记录口令、令牌或未揭晓的汤底。</small><div className="settings-actions"><button className="ghost" onClick={onRefreshStorage}>重新检查</button><button className="ghost" disabled={busy || !storage?.hasBackup} onClick={() => void maintain("recover")}>恢复备份</button><button className="danger" disabled={busy} onClick={() => void maintain("clear")}>清空存档</button></div></section></div></Modal>;
+}
+
+function AccountModal({ profile, busy, onClose, onLogin, onLogout, onRegister, onVerify, onResetRequest, onReset, onAuthenticated }: { profile: PlayerProfile | null; busy: boolean; onClose: () => void; onLogin: (email: string, password: string) => Promise<void>; onLogout: () => void; onRegister: (email: string, nickname: string, password: string) => Promise<void>; onVerify: (value: string) => Promise<void>; onResetRequest: (email: string) => Promise<void>; onReset: (value: string, password: string) => Promise<void>; onAuthenticated: (action: (client: PlayerOnlineClient) => Promise<void>) => Promise<void> }) {
+  const [mode, setMode] = useState<AccountMode>("login"); const [email, setEmail] = useState(""); const [nickname, setNickname] = useState(""); const [password, setPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [code, setCode] = useState(""); const [message, setMessage] = useState(""); const [error, setError] = useState("");
+  const submit = async (event: FormEvent): Promise<void> => { event.preventDefault(); setError(""); setMessage(""); try {
+    if (mode === "login") await onLogin(email, password);
+    else if (mode === "register") { await onRegister(email, nickname, password); setMessage("申请已受理。若邮件服务可用，请查收验证邮件；未配置时会显示明确错误。"); }
+    else if (mode === "verify") { await onVerify(code); setMode("login"); }
+    else if (mode === "reset-request") { await onResetRequest(email); setMessage("如果该邮箱已注册，重置邮件将被发送。"); }
+    else { await onReset(code, password); setMode("login"); }
+  } catch (reason) { setError(reason instanceof OnlineError || reason instanceof Error ? reason.message : "操作失败"); } };
+  if (profile) return <Modal title="在线玩家账户" onClose={onClose}><div className="account-profile"><span className="profile large">{profile.nickname.slice(0, 1)}</span><h3>{profile.nickname}</h3><p>{profile.email} · {profile.verified ? "已验证" : "未验证"}</p><small>云存档与跨设备同步尚未开放；你的本地进度仍只保存在这台电脑。</small></div><form onSubmit={(event) => { event.preventDefault(); void onAuthenticated((client) => client.changePassword(currentPassword, password)); }}><h3>修改密码</h3><input type="password" aria-label="当前密码" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /><input type="password" aria-label="新密码" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={12} /><button className="primary" disabled={busy || !currentPassword || password.length < 12}>更新密码</button></form><div className="modal-footer"><button className="ghost" onClick={onClose}>关闭</button><button className="danger" onClick={onLogout}>退出登录</button></div></Modal>;
+  const titles: Record<AccountMode, string> = { login: "登录玩家账户", register: "邮箱注册", verify: "验证邮箱", "reset-request": "找回密码", reset: "重置密码" };
+  return <Modal title={titles[mode]} onClose={onClose}><div className="account-tabs">{([["login", "登录"], ["register", "注册"], ["reset-request", "忘记密码"]] as const).map(([id, label]) => <button key={id} className={mode === id ? "active" : ""} onClick={() => { setMode(id); setMessage(""); setError(""); }}>{label}</button>)}</div><p className="modal-intro">在线账户属于独立玩家服务，不提供管理员权限。未登录也可完整离线游玩。</p><form className="account-form" onSubmit={(event) => void submit(event)}>{mode === "register" && <label>昵称<input value={nickname} maxLength={40} required onChange={(event) => setNickname(event.target.value)} /></label>}{mode !== "verify" && mode !== "reset" && <label>邮箱<input type="email" value={email} required onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>}{(mode === "verify" || mode === "reset") && <label>验证令牌或邮件链接<input value={code} required onChange={(event) => setCode(event.target.value)} /></label>}{mode !== "verify" && mode !== "reset-request" && <label>{mode === "reset" ? "新密码" : "密码"}<input type="password" value={password} required minLength={mode === "login" ? undefined : 12} maxLength={128} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} /></label>}<button className="primary" disabled={busy}>{busy ? "处理中…" : mode === "login" ? "登录" : mode === "register" ? "发送验证邮件" : mode === "verify" ? "完成验证" : mode === "reset-request" ? "发送重置邮件" : "重置密码"}</button></form>{message && <div className="account-message" role="status">{message}{mode === "register" && <button className="text-button" onClick={() => setMode("verify")}>已有令牌，前往验证</button>}{mode === "reset-request" && <button className="text-button" onClick={() => setMode("reset")}>已有令牌，前往重置</button>}</div>}{error && <p className="form-error">{error}</p>}<small className="privacy-note">令牌仅保存在系统安全存储中；邮件未配置时会明确提示，不影响离线模式。</small></Modal>;
 }

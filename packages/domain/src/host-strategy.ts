@@ -10,13 +10,37 @@ export class PolicyQuestionValidator implements QuestionValidator {
     if (!text) return { ok: false, code: "EMPTY_QUESTION", message: "问题不能为空" };
     if (Array.from(text).length > 200) return { ok: false, code: "TOO_LONG", message: "问题不能超过 200 字" };
     if (/(^|[，,。；;\s])(?:并且|而且|同时|另外|然后).*(?:[?？]|吗|么)/u.test(text) || (text.match(/[?？]/g)?.length ?? 0) > 1) {
-      return { ok: false, code: "COMPOUND_QUESTION", message: "请一次只询问一个事实" };
+      return { ok: false, code: "COMPOUND_QUESTION", message: "请把问题拆开，一次只询问一个事实" };
     }
     if (/^(?:谁|为什么|为何|如何|怎样|哪个人|哪件事|是什么|多少|几个)/u.test(text) || /(?:是谁|是什么|为什么|如何|怎样|哪里|哪个)/u.test(text)) {
-      return { ok: false, code: "OPEN_QUESTION", message: "请改成可以用是或不是回答的问题" };
+      return { ok: false, code: "OPEN_QUESTION", message: "请改成是非问题，一次只询问一个可以确认的事实" };
     }
     return { ok: true };
   }
+}
+
+function similarity(left: string, right: string): number {
+  if (left === right) return 1;
+  if (left.length < 4 || right.length < 4) return 0;
+  const pairs = (value: string): Set<string> => new Set(Array.from({ length: value.length - 1 }, (_, index) => value.slice(index, index + 2)));
+  const a = pairs(left);
+  const b = pairs(right);
+  const intersection = [...a].filter((pair) => b.has(pair)).length;
+  return (2 * intersection) / (a.size + b.size);
+}
+
+function matchPolicy(puzzle: PuzzlePackage, question: string) {
+  const normalized = normalizeQuestion(question);
+  const exact = puzzle.questionPolicies.find((candidate) => candidate.examples.some((example) => normalizeQuestion(example) === normalized));
+  if (exact) return exact;
+  let best: { policy: PuzzlePackage["questionPolicies"][number]; score: number } | undefined;
+  for (const policy of puzzle.questionPolicies) {
+    for (const example of policy.examples) {
+      const score = similarity(normalized, normalizeQuestion(example));
+      if (score >= 0.82 && (!best || score > best.score)) best = { policy, score };
+    }
+  }
+  return best?.policy;
 }
 
 export class LocalPolicyHost implements HostStrategy {
@@ -34,8 +58,7 @@ export class LocalPolicyHost implements HostStrategy {
   async answerQuestion(input: HostQuestionInput): Promise<HostAnswer> {
     const validation = this.validator.validate(input.question);
     if (!validation.ok) return { outcome: "REPHRASE", confidence: 1, evidenceFactIds: [], needsReview: false, reason: validation.code };
-    const normalized = normalizeQuestion(input.question);
-    const policy = this.puzzle.questionPolicies.find((candidate) => candidate.examples.some((example) => normalizeQuestion(example) === normalized));
+    const policy = matchPolicy(input.puzzle, input.question);
     if (!policy) return { outcome: "REPHRASE", confidence: 0, evidenceFactIds: [], needsReview: true, reason: "NO_POLICY_MATCH" };
     const verification = this.graph.verifyPolicy(policy);
     if (!verification.ok) throw new DomainError("EVIDENCE_INVALID", "Policy references missing evidence", { missing: verification.missing });

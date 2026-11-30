@@ -1,13 +1,16 @@
 {
-  "schemaVersion": "1.0.0",
+  "schemaVersion": "2.0.0",
   "contentHashAlgorithm": "SHA-256",
   "commandPolicy": {
     "requiredFields": ["commandId", "gameId", "actorId", "expectedVersion", "createdAt"],
     "idempotencyScope": "gameId + actorId + commandId",
     "stateVersion": "monotonic integer incremented for every accepted state mutation"
   },
-  "answerVocabulary": ["YES", "NO", "PARTIAL", "IRRELEVANT", "REPHRASE"],
-  "playerVisibleAnswerVocabulary": ["YES", "NO", "PARTIAL", "IRRELEVANT"],
+  "answerVocabulary": ["YES", "NO", "UNDETERMINED", "IRRELEVANT", "REPHRASE"],
+  "legacySavedAnswerVocabulary": ["PARTIAL"],
+  "playerVisibleAnswerVocabulary": ["是", "否", "无法判断", "不重要"],
+  "rewriteGuidance": ["请改成是非问题", "请把问题拆开"],
+  "soloTiming": "unlimited",
   "statusEnum": ["DRAFT", "SUBMITTED", "AUTO_CHECKING", "AI_REVIEW", "HUMAN_REVIEW", "PLAYTEST", "APPROVED", "PUBLISHED", "REVISION_REQUIRED", "REJECTED", "DEPRECATED"],
   "gameStatusEnum": ["LOBBY", "READY_CHECK", "PLAYING", "ANSWER_REVIEW", "REVEAL", "REVIEW", "CANCELLED"]
 }

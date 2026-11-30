@@ -1,4 +1,4 @@
-import type { JudgeOutcome, KeyEye, PuzzlePackage } from "./types.ts";
+import type { JudgeOutcome, PuzzlePackage } from "./types.ts";
 
 export type GameModeId = "classic";
 export type GameStatus = "LOBBY" | "READY_CHECK" | "PLAYING" | "ANSWER_REVIEW" | "REVEAL" | "REVIEW" | "CANCELLED";
@@ -26,10 +26,12 @@ export interface PublicAnswer {
   questionId: string;
   playerId: string;
   question: string;
-  outcome: JudgeOutcome;
-  displayAnswer: "是" | "不是" | "是也不是" | "与此无关" | "请拆分提问";
+  outcome: JudgeOutcome | "PARTIAL";
+  displayAnswer: "是" | "否" | "无法判断" | "不重要" | "请把问题拆开" | "请改成是非问题" | "是也不是" | "与此无关" | "不是";
   answeredAt: string;
   needsReview: boolean;
+  formal: boolean;
+  eyeIds?: string[];
 }
 
 export interface GameFlags {
@@ -105,7 +107,11 @@ export interface PublicGameState {
   turnDeadlineAt?: string;
   answers: PublicAnswer[];
   revealedHints: { level: number; text: string }[];
+  totalClues: number;
+  nextHintCost: number;
   clueTexts: string[];
+  clues: { id: string; text: string; category: "人物" | "地点" | "时间" | "物件" }[];
+  clueProgress: { id: string; category: "人物" | "地点" | "时间" | "物件"; required: boolean; discovered: boolean }[];
   atmosphereStage: "FOG" | "GLIMMER" | "APPROACH" | "TRUTH";
   vote?: VoteState;
   result?: "WIN" | "ABANDONED" | "CANCELLED";
@@ -255,10 +261,22 @@ export function publicState(state: GameState, puzzle: PuzzlePackage): PublicGame
     players: state.players,
     host: { kind: state.host.kind, connected: state.host.connected },
     currentPlayerId: state.currentPlayerId,
-    turnDeadlineAt: state.turnDeadlineAt,
-    answers: state.answers,
+    turnDeadlineAt: state.playMode === "MULTIPLAYER" ? state.turnDeadlineAt : undefined,
+    answers: state.answers.map((answer) => answer.outcome === "PARTIAL" ? { ...answer, formal: false } : answer),
     revealedHints: puzzle.hints.slice(0, state.hintLevel).map((hint) => ({ level: hint.level, text: hint.text })),
-    clueTexts: puzzle.eyes.filter((eye) => state.hitEyeIds.includes(eye.id)).map((eye): KeyEye => eye).map((eye) => eye.clueText),
+    totalClues: puzzle.eyes.length,
+    nextHintCost: puzzle.hints[state.hintLevel]?.cost ?? 0,
+    clueTexts: puzzle.eyes.filter((eye) => state.hitEyeIds.includes(eye.id)).map((eye) => eye.clueText),
+    clues: puzzle.eyes.filter((eye) => state.hitEyeIds.includes(eye.id)).map((eye) => {
+      const types = new Set(eye.factIds.map((id) => puzzle.factGraph.nodes.find((node) => node.id === id)?.type));
+      const category = types.has("PERSON") ? "人物" : types.has("PLACE") ? "地点" : types.has("OBJECT") ? "物件" : "时间";
+      return { id: eye.id, text: eye.clueText, category };
+    }),
+    clueProgress: puzzle.eyes.map((eye) => {
+      const types = new Set(eye.factIds.map((id) => puzzle.factGraph.nodes.find((node) => node.id === id)?.type));
+      const category = types.has("PERSON") ? "人物" : types.has("PLACE") ? "地点" : types.has("OBJECT") ? "物件" : "时间";
+      return { id: eye.id, category, required: eye.required, discovered: state.hitEyeIds.includes(eye.id) };
+    }),
     atmosphereStage: progress >= 0.75 ? "TRUTH" as const : progress >= 0.5 ? "APPROACH" as const : progress >= 0.25 ? "GLIMMER" as const : "FOG" as const,
     vote: state.vote,
     result: state.result,

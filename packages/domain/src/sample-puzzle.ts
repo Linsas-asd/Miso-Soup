@@ -38,7 +38,7 @@ const policies: QuestionPolicy[] = policyRows.map(([id, intent, expectedAnswer, 
 }));
 
 export const samplePuzzle: PuzzlePackage = {
-  schemaVersion: "1.0.0",
+  schemaVersion: "2.0.0",
   id: "puz_locked_recorder",
   version: 1,
   title: "雨夜的门锁",

@@ -1,0 +1,1 @@
+谜汤 V0.2 内置音频与图标由项目脚本 scripts/generate-assets.mjs 原创合成，可随本软件自由使用；未使用第三方采样。

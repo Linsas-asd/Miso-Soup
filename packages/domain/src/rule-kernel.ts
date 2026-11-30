@@ -18,10 +18,10 @@ const transitions: Record<GameState["status"], readonly GameState["status"][]> =
 
 const displayAnswers: Record<JudgeOutcome, PublicGameState["answers"][number]["displayAnswer"]> = {
   YES: "是",
-  NO: "不是",
-  PARTIAL: "是也不是",
-  IRRELEVANT: "与此无关",
-  REPHRASE: "请拆分提问",
+  NO: "否",
+  UNDETERMINED: "无法判断",
+  IRRELEVANT: "不重要",
+  REPHRASE: "请把问题拆开",
 };
 
 export interface RuleKernelOptions {
@@ -161,7 +161,7 @@ export class RuleKernel {
       const index = active.findIndex((player) => player.playerId === state.currentPlayerId);
       const next = active[(index + 1) % active.length];
       state.currentPlayerId = next?.playerId;
-      state.turnDeadlineAt = new Date(Date.parse(now) + state.turnSeconds * 1000).toISOString();
+      if (state.playMode === "MULTIPLAYER") state.turnDeadlineAt = new Date(Date.parse(now) + state.turnSeconds * 1000).toISOString();
     };
     const finish = (result: "WIN" | "ABANDONED"): void => {
       state.result = result;
@@ -206,7 +206,7 @@ export class RuleKernel {
         transition("READY_CHECK");
         transition("PLAYING");
         state.currentPlayerId = players[0]?.playerId;
-        state.turnDeadlineAt = new Date(Date.parse(now) + state.turnSeconds * 1000).toISOString();
+        if (state.playMode === "MULTIPLAYER") state.turnDeadlineAt = new Date(Date.parse(now) + state.turnSeconds * 1000).toISOString();
         mutate(); emit("GAME_STARTED", { playerCount: players.length });
         break;
       }
@@ -312,6 +312,7 @@ export class RuleKernel {
         break;
       }
       case "PASS_TURN": {
+        if (state.playMode === "SOLO") throw new DomainError("UNTIMED_SOLO", "单人模式不限时，无需跳过回合");
         if (context.role !== "SYSTEM" && command.actorId !== state.currentPlayerId) throw new DomainError("NOT_YOUR_TURN", "Only the current player or system can pass");
         if (state.status !== "PLAYING") throw new DomainError("TURN_NOT_ACTIVE", "No active turn");
         const player = activePlayers().find((candidate) => candidate.playerId === state.currentPlayerId);
@@ -404,10 +405,11 @@ export class RuleKernel {
     if (!Number.isFinite(answer.confidence) || answer.confidence < 0 || answer.confidence > 1) throw new DomainError("HOST_CONFIDENCE_INVALID", "Confidence must be between 0 and 1");
     if (answer.confidence < 0.75) { outcome = "REPHRASE"; needsReview = true; }
     else if (answer.confidence < 0.9) needsReview = true;
-    state.answers.push({ questionId: randomUUID(), playerId, question, outcome, displayAnswer: displayAnswers[outcome], answeredAt: now, needsReview });
+    const displayAnswer = outcome === "REPHRASE" && answer.reason === "OPEN_QUESTION" ? "请改成是非问题" : displayAnswers[outcome];
+    const policy = puzzle.questionPolicies.find((candidate) => candidate.id === answer.policyId);
+    const eyeIds = policy?.eyeIds ?? puzzle.eyes.filter((eye) => eye.factIds.some((id) => answer.evidenceFactIds.includes(id))).map((eye) => eye.id);
+    state.answers.push({ questionId: randomUUID(), playerId, question, outcome, displayAnswer, answeredAt: now, needsReview, formal: outcome !== "REPHRASE", ...(outcome !== "REPHRASE" ? { eyeIds } : {}) });
     if (outcome !== "REPHRASE") {
-      const policy = puzzle.questionPolicies.find((candidate) => candidate.id === answer.policyId);
-      const eyeIds = policy?.eyeIds ?? puzzle.eyes.filter((eye) => eye.factIds.some((id) => answer.evidenceFactIds.includes(id))).map((eye) => eye.id);
       for (const id of eyeIds) if (!state.hitEyeIds.includes(id)) state.hitEyeIds.push(id);
       const player = state.players.find((candidate) => candidate.playerId === playerId);
       if (player) player.consecutiveTimeouts = 0;

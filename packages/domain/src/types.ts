@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = "1.0.0" as const;
+export const SCHEMA_VERSION = "2.0.0" as const;
 
 export type Difficulty = "beginner" | "easy" | "medium" | "hard" | "hell";
 export type Taste = "clear" | "warm" | "red" | "black";
@@ -6,7 +6,8 @@ export type Genre = "daily" | "campus" | "workplace" | "heartwarming" | "suspens
 export type AgeRating = "ALL" | "12+" | "16+" | "18+";
 export type HorrorLevel = "none" | "low" | "standard";
 export type PuzzleStatus = "DRAFT" | "SUBMITTED" | "AUTO_CHECKING" | "AI_REVIEW" | "HUMAN_REVIEW" | "PLAYTEST" | "APPROVED" | "PUBLISHED" | "REVISION_REQUIRED" | "REJECTED" | "DEPRECATED";
-export type AnswerOutcome = "YES" | "NO" | "PARTIAL" | "IRRELEVANT";
+export type AnswerOutcome = "YES" | "NO" | "UNDETERMINED" | "IRRELEVANT";
+export type LegacyAnswerOutcome = "PARTIAL";
 export type JudgeOutcome = AnswerOutcome | "REPHRASE";
 export type FactType = "PERSON" | "PLACE" | "OBJECT" | "EVENT" | "CONCEPT";
 export type AttributeValue = string | number | boolean | null | string[];
@@ -27,6 +28,7 @@ export interface PuzzleMetadata {
   estimatedMinutes: number;
   playerCount: { min: number; max: number };
   themePackId: string;
+  isTutorial?: boolean;
 }
 
 export interface FactNode {
@@ -111,6 +113,7 @@ export interface PublicPuzzle {
   metadata: PuzzleMetadata;
   status: "PUBLISHED";
   suggestedQuestions: string[];
+  isTutorial: boolean;
 }
 
 export interface ValidationIssue {

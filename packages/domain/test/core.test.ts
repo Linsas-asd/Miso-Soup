@@ -63,8 +63,12 @@ test("question validator distinguishes open and compound questions", () => {
 test("solo flow answers, reveals hints, scores and wins", async () => {
   const { kernel, input } = createHarness();
   let state = await kernel.createGame(input);
+  assert.equal(state.totalClues, state.clueProgress.length);
+  assert.ok(state.clueProgress.every((clue) => !clue.discovered));
   state = (await kernel.execute(envelope(kernel, state, "host", "SUBMIT_QUESTION", { question: "林舟是这家公司的夜班保安吗" }), playerContext)).state;
   assert.equal(state.answers.at(-1)?.outcome, "YES");
+  assert.ok(state.answers.at(-1)?.eyeIds?.length);
+  assert.ok(state.clueProgress.some((clue) => clue.discovered && state.answers.at(-1)?.eyeIds?.includes(clue.id)));
   state = (await kernel.execute(envelope(kernel, state, "host", "SUBMIT_QUESTION", { question: "相关雨伞里有录音设备吗" }), playerContext)).state;
   assert.equal(state.answers.at(-1)?.outcome, "YES");
   assert.ok(state.clueTexts.some((text) => text.includes("录音")));

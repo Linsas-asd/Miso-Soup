@@ -1,0 +1,66 @@
+import { resolve } from "node:path";
+import { DEFAULT_ADMIN_WEB_ORIGIN, type AdminConfig } from "../../../packages/admin-contracts/src/index.ts";
+
+export type Environment = Readonly<Record<string, string | undefined>>;
+
+export class AdminConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AdminConfigurationError";
+  }
+}
+
+function required(env: Environment, name: string): string {
+  const value = env[name]?.trim();
+  if (!value) throw new AdminConfigurationError(`${name} is required`);
+  return value;
+}
+
+function port(value: string | undefined): number {
+  const parsed = Number(value ?? 4200);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+    throw new AdminConfigurationError("ADMIN_API_PORT must be an integer from 1 to 65535");
+  }
+  return parsed;
+}
+
+function origins(value: string | undefined): string[] {
+  const entries = (value ?? DEFAULT_ADMIN_WEB_ORIGIN).split(",").map((entry) => entry.trim()).filter(Boolean);
+  if (entries.length === 0) throw new AdminConfigurationError("ADMIN_WEB_ORIGINS must contain at least one origin");
+  for (const entry of entries) {
+    let parsed: URL;
+    try { parsed = new URL(entry); } catch { throw new AdminConfigurationError(`Invalid ADMIN_WEB_ORIGINS entry: ${entry}`); }
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.origin !== entry) {
+      throw new AdminConfigurationError(`ADMIN_WEB_ORIGINS entries must be exact HTTP(S) origins: ${entry}`);
+    }
+  }
+  return [...new Set(entries)];
+}
+
+export function assertArgon2idHash(value: string, name = "ADMIN_PASSWORD_HASH"): void {
+  if (!/^\$argon2id\$v=19\$m=\d+,t=\d+,p=\d+\$[^$]+\$[^$]+$/.test(value)) {
+    throw new AdminConfigurationError(`${name} must be an Argon2id PHC hash`);
+  }
+}
+
+export function loadAdminConfig(env: Environment = process.env, cwd = process.cwd()): AdminConfig {
+  const sessionSecret = required(env, "ADMIN_SESSION_SECRET");
+  const email = required(env, "ADMIN_EMAIL").toLowerCase();
+  const passwordHash = required(env, "ADMIN_PASSWORD_HASH");
+  const actionConfirmation = required(env, "ADMIN_ACTION_CONFIRMATION");
+  assertArgon2idHash(passwordHash);
+  const host = env.ADMIN_API_HOST?.trim() || "127.0.0.1";
+  const playerDataDir = env.PLAYER_DATA_DIR?.trim() || resolve(cwd, "data", "players");
+  return {
+    host,
+    port: port(env.ADMIN_API_PORT),
+    sessionSecret,
+    admin: { id: "deployment-admin", email, passwordHash },
+    actionConfirmation,
+    webOrigins: origins(env.ADMIN_WEB_ORIGINS),
+    dataDir: resolve(cwd, env.ADMIN_DATA_DIR?.trim() || "data/admin"),
+    playerUsersFile: env.PLAYER_USERS_FILE?.trim()
+      ? resolve(cwd, env.PLAYER_USERS_FILE.trim())
+      : resolve(playerDataDir, "players.json"),
+  };
+}

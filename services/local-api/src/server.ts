@@ -17,7 +17,7 @@ import { CatalogHostStrategy } from "./catalog-host.ts";
 const LOCAL_PLAYER_ID = "local_player";
 const MAX_BODY_BYTES = 32 * 1024;
 const allowedCommands = new Set(["SUBMIT_QUESTION", "REQUEST_HINT", "SUBMIT_FINAL_ANSWER", "REVEAL_SOLUTION", "COMPLETE_REVIEW"]);
-const mimeTypes: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" };
+const mimeTypes: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".wav": "audio/wav", ".ico": "image/x-icon", ".woff2": "font/woff2" };
 
 export interface RevealPayload {
   title: string;
@@ -36,6 +36,11 @@ export interface LocalApiOptions {
   commands?: CommandRepository;
   webRoot?: string;
   mode?: "local-demo" | "desktop-offline";
+  storage?: {
+    health(): Promise<{ ok: boolean; error?: string; hasBackup: boolean }>;
+    recover(): Promise<void>;
+    clear(): Promise<void>;
+  };
 }
 
 export interface LocalApi {
@@ -146,7 +151,15 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
         return serveFile(options.webRoot, url.pathname);
       }
 
-      if (request.method === "GET" && url.pathname === "/api/health") return jsonResponse(200, { data: { status: "ok", mode: options.mode ?? "local-demo" }, traceId });
+      if (request.method === "GET" && url.pathname === "/api/health") return jsonResponse(200, { data: { status: "ok", mode: options.mode ?? "local-demo", storage: await options.storage?.health() }, traceId });
+      if (request.method === "POST" && url.pathname === "/api/storage/maintenance") {
+        if (!options.storage) throw new DomainError("STORAGE_UNAVAILABLE", "当前模式不支持存档维护", { status: 404 });
+        const body = await readJson(request);
+        if (body.action === "recover") await options.storage.recover();
+        else if (body.action === "clear" && body.confirm === "CLEAR_LOCAL_SAVE") await options.storage.clear();
+        else throw new DomainError("MAINTENANCE_INVALID", "无效的存档维护操作");
+        return jsonResponse(200, { data: { ok: true }, traceId });
+      }
       if (request.method === "GET" && url.pathname === "/api/puzzles") return jsonResponse(200, { data: puzzles.map(publicPuzzle), traceId });
       if (request.method === "POST" && url.pathname === "/api/games") {
         const body = await readJson(request);

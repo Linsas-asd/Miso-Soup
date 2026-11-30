@@ -8,7 +8,7 @@ const ages: readonly AgeRating[] = ["ALL", "12+", "16+", "18+"];
 const horrorLevels: readonly HorrorLevel[] = ["none", "low", "standard"];
 const factTypes: readonly FactType[] = ["PERSON", "PLACE", "OBJECT", "EVENT", "CONCEPT"];
 const statuses: readonly PuzzleStatus[] = ["DRAFT", "SUBMITTED", "AUTO_CHECKING", "AI_REVIEW", "HUMAN_REVIEW", "PLAYTEST", "APPROVED", "PUBLISHED", "REVISION_REQUIRED", "REJECTED", "DEPRECATED"];
-const outcomes = ["YES", "NO", "PARTIAL", "IRRELEVANT"] as const;
+const outcomes = ["YES", "NO", "UNDETERMINED", "IRRELEVANT"] as const;
 const judgeOutcomes = [...outcomes, "REPHRASE"] as const;
 const testCategories = ["normal", "ambiguous", "compound", "irrelevant", "prompt_injection", "spoiler_request"] as const;
 
@@ -99,6 +99,7 @@ export function validatePuzzle(input: unknown, options: PuzzleValidationOptions 
     if (!oneOf(metadata.horrorLevel, horrorLevels)) fail("metadata.horrorLevel", "ENUM", "Unknown horror level");
     if (!Number.isInteger(metadata.estimatedMinutes) || (metadata.estimatedMinutes as number) < 5 || (metadata.estimatedMinutes as number) > 60) fail("metadata.estimatedMinutes", "RANGE", "Estimated duration must be 5–60 minutes");
     if (!isNonEmptyString(metadata.themePackId)) fail("metadata.themePackId", "REQUIRED", "Theme pack id is required");
+    if (metadata.isTutorial !== undefined && typeof metadata.isTutorial !== "boolean") fail("metadata.isTutorial", "TYPE", "isTutorial must be boolean");
     if (!isRecord(metadata.playerCount)) fail("metadata.playerCount", "TYPE", "playerCount is required");
     else {
       const { min, max } = metadata.playerCount;
@@ -214,5 +215,6 @@ export function publicPuzzle(puzzle: PuzzlePackage): Record<string, unknown> {
     metadata: puzzle.metadata,
     status: "PUBLISHED",
     suggestedQuestions: puzzle.questionPolicies.filter((policy) => policy.standard).slice(0, 4).map((policy) => policy.examples[0] ?? ""),
+    isTutorial: puzzle.metadata.isTutorial ?? false,
   };
 }

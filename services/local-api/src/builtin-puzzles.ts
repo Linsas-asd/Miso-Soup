@@ -1,4 +1,5 @@
 import { samplePuzzle } from "../../../packages/domain/src/sample-puzzle.ts";
+import { extraPuzzles } from "./extra-puzzles.ts";
 import type { PuzzlePackage, QuestionPolicy } from "../../../packages/domain/src/types.ts";
 
 type PolicyRow = [string, string, QuestionPolicy["expectedAnswer"], string[], string[]];
@@ -16,7 +17,7 @@ function createPuzzle(input: Omit<PuzzlePackage, "questionPolicies" | "testCases
   const { rows: _rows, ...puzzle } = input;
   return {
     ...puzzle,
-    schemaVersion: "1.0.0",
+    schemaVersion: "2.0.0",
     questionPolicies,
     testCases: questionPolicies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0] ?? "", expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: "normal" })),
     status: "PUBLISHED",
@@ -97,4 +98,4 @@ const rockingChair = createPuzzle({
   ],
 });
 
-export const builtInPuzzles: PuzzlePackage[] = [samplePuzzle, rockingChair];
+export const builtInPuzzles: PuzzlePackage[] = [samplePuzzle, rockingChair, ...extraPuzzles];
