@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { PublishedPuzzleDocumentError } from "../../../packages/domain/src/index.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { PLAYER_AUDIENCE, type EmailMessage, type EmailProvider, type PlayerStore, type PlayerToken, type PlayerUser } from "../../../packages/player-contracts/src/index.ts";
 import { FilePublishedPuzzleSource, type PublishedPuzzleSource } from "./catalog.ts";
@@ -119,8 +120,14 @@ async function readJson(request: IncomingMessage): Promise<Record<string, unknow
 
 function credentials(body: Record<string, unknown>): { email: string; password: string } {
   const email = normalizeEmail(body.email);
+  // Existing accounts may have legacy weak passwords; login and current-password checks stay compatible.
   if (typeof body.password !== "string" || body.password.length > 128) throw new HttpError(400, "PASSWORD_INVALID", "Password must be 12–128 characters.");
   return { email, password: body.password };
+}
+
+function newPassword(value: unknown): string {
+  if (!validatePassword(value)) throw new HttpError(400, "PASSWORD_INVALID", "Password must be 12–128 characters.");
+  return value;
 }
 
 function rejectRegistrationFields(body: Record<string, unknown>): void {
@@ -150,7 +157,7 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
   const origins = parseOrigins(options.origins ?? []);
   const store = options.store ?? createDefaultStore(process.env.PLAYER_DATA_DIR ?? "./data/player");
   const emailProvider = options.emailProvider ?? new UnconfiguredEmailProvider();
-  const puzzles = options.puzzles ?? new FilePublishedPuzzleSource(process.env.PLAYER_PUZZLES_FILE ?? "./data/published-puzzles.json");
+  const puzzles = options.puzzles ?? new FilePublishedPuzzleSource(process.env.PLAYER_PUZZLES_FILE || undefined);
   const now = options.now ?? Date.now;
   const logger = options.logger ?? ((event: AuditEvent) => console.log(JSON.stringify(event)));
   const loginLimiter = new RateLimiter(LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, now);
@@ -241,7 +248,8 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
     if (path === "/api/auth/register" && request.method === "POST") {
       const body = await readJson(request);
       rejectRegistrationFields(body);
-      const { email, password } = credentials(body);
+      const { email } = credentials(body);
+      const password = newPassword(body.password);
       const encoded = hashPassword(password);
       let created = false;
       const player = await store.runExclusive(async () => {
@@ -301,11 +309,11 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
     if (path === "/api/password/change" && request.method === "POST") {
       const { player } = await requirePlayer(request);
       const body = await readJson(request);
-      const next = validatePassword(body.newPassword);
-      if (!next || typeof body.currentPassword !== "string" || body.currentPassword.length > 128) throw new HttpError(400, "PASSWORD_INVALID", "Password must be 12–128 characters.");
+      const next = newPassword(body.newPassword);
+      if (typeof body.currentPassword !== "string" || body.currentPassword.length > 128) throw new HttpError(400, "PASSWORD_INVALID", "Password must be 12–128 characters.");
       if (!verifyPassword(body.currentPassword, player.passwordHash)) throw new HttpError(401, "INVALID_CREDENTIALS", "Invalid credentials.");
       await store.runExclusive(async () => {
-        await store.putPlayer({ ...player, passwordHash: hashPassword(body.newPassword as string) });
+        await store.putPlayer({ ...player, passwordHash: hashPassword(next) });
         await store.deleteSessionsForUser(player.id);
       });
       return { status: 200, body: { data: { changed: true }, traceId } };
@@ -333,13 +341,13 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
 
     if (path === "/api/password/reset" && request.method === "POST") {
       const body = await readJson(request);
-      if (!validatePassword(body.newPassword)) throw new HttpError(400, "PASSWORD_INVALID", "Password must be 12–128 characters.");
+      const next = newPassword(body.newPassword);
       resetLimiter.reserve(`ip:${requestKey(request)}`);
       const token = await consumeToken(body.token, "reset");
       await store.runExclusive(async () => {
         const player = await store.getPlayerById(token.userId);
         if (!player) throw new HttpError(400, "TOKEN_INVALID", "Token is invalid or expired.");
-        await store.putPlayer({ ...player, passwordHash: hashPassword(body.newPassword as string) });
+        await store.putPlayer({ ...player, passwordHash: hashPassword(next) });
         await store.deleteSessionsForUser(player.id);
         await store.deleteTokensForUser(player.id, "reset");
         await store.deleteTokensForUser(player.id, "verify");
@@ -353,7 +361,7 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
 
     if (path === "/api/me" && request.method === "GET") {
       const { player } = await requirePlayer(request);
-      return { status: 200, body: { data: { id: player.id, email: player.email, nickname: player.displayName ?? player.email.split("@")[0] ?? "玩家", verified: player.emailVerified, createdAt: player.createdAt }, traceId } };
+      return { status: 200, body: { data: { user: { id: player.id, email: player.email, nickname: player.displayName ?? player.email.split("@")[0] ?? "玩家", verified: player.emailVerified, createdAt: player.createdAt } }, traceId } };
     }
 
     if (path === "/api/stats" && request.method === "GET") {
@@ -415,8 +423,9 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
       result = "success";
     } catch (error) {
       const known = error instanceof HttpError;
+      const catalogError = error instanceof PublishedPuzzleDocumentError;
       const status = known ? error.status : 500;
-      const body = { error: { code: known ? error.code : "INTERNAL_ERROR", message: known ? error.message : "Internal server error.", ...(known && error.retryAfter !== undefined ? { retryAfterSeconds: error.retryAfter } : {}) }, traceId };
+      const body = { error: { code: known ? error.code : catalogError ? error.code : "INTERNAL_ERROR", message: known ? error.message : catalogError ? error.message : "Internal server error.", ...(known && error.retryAfter !== undefined ? { retryAfterSeconds: error.retryAfter } : {}) }, traceId };
       if (known && error.retryAfter !== undefined) response.setHeader("Retry-After", String(error.retryAfter));
       response.writeHead(status);
       response.end(JSON.stringify(body));

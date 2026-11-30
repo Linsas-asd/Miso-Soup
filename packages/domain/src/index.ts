@@ -1,6 +1,7 @@
 export * from "./types.ts";
 export * from "./errors.ts";
 export * from "./puzzle-schema.ts";
+export * from "./published-puzzles.ts";
 export * from "./fact-graph.ts";
 export * from "./game.ts";
 export * from "./host-strategy.ts";

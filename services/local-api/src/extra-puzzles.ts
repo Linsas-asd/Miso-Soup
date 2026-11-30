@@ -39,7 +39,7 @@ export const extraPuzzles: PuzzlePackage[] = [
     ],
     eyes: [
       { id: "e_reason", factIds: ["f_elder", "f_bookstore"], weight: 3, required: true, clueText: "老人夜里的不便，让他在熟悉的地方等待指引。", answerAnchors: ["看不清", "眼睛不好", "认路", "不敢走"] },
-      { id: "e_choice", factIds: ["f_stool", "f_light"], weight: 1, required: true, clueText: "关灯表示打烊，留凳则继续照顾路人。", answerAnchors: ["留凳", "关灯", "凳子留下"] },
+      { id: "e_choice", factIds: ["f_stool", "f_light"], weight: 1, required: true, clueText: "关灯表示打烊，留凳则继续照顾路人。", answerAnchors: ["留凳", "关灯", "凳子留下", "关掉代表营业结束的灯", "凳子留在原处"] },
       { id: "e_kindness", factIds: ["f_clerk", "f_book"], weight: 1, required: true, clueText: "这是一次不求回报的善意帮助。", answerAnchors: ["善意", "帮助老人", "好心"] },
     ],
     hints: [
@@ -71,7 +71,7 @@ export const extraPuzzles: PuzzlePackage[] = [
     ],
   }),
   puzzle({
-    id: "puz_elevator_13", title: "不存在的十三层", surface: "一位女士每天坐电梯到七楼，再走楼梯回十楼的家。下雨天她却能直接乘到十楼。邻居夸她坚持锻炼，她只是笑。后来邻居才知道，她手里一直按着一个旧按钮，按钮上写着女儿的名字。",
+    id: "puz_elevator_13", title: "雨天的星星按钮", surface: "一位女士每天坐电梯到七楼，再走楼梯回十楼的家。下雨天她却能直接乘到十楼。邻居夸她坚持锻炼，她只是笑。后来邻居才知道，她手里一直按着一个旧按钮，按钮上画着一颗星星。",
     solution: "女士并非为了锻炼身体，而是电梯里有一个由她亡故女儿参与安装的特殊按钮。女儿小时候怕高，总把到十楼的按钮画上星星，还认真告诉母亲，只要按着它，电梯就会记得回家的路。女儿去世后，女士保留了那个旧按钮，也保留着女儿教她使用的办法。平日电梯人多或她心情平静时，她会在七楼下梯，避免碰到熟人问起伤心事；下雨天楼道又湿又滑，她不愿在楼梯久留，于是直接按着女儿留下的按钮到十楼。邻居看到的锻炼习惯，其实是母亲为思念找到的日常仪式。按钮当然没有改变电梯运行，改变一切的是女儿曾把普通楼梯变成安心归途的爱，以及母亲愿意让这份爱继续陪伴自己。按钮没有魔力，雨也没有改变电梯，真正改变选择的是她不愿在湿滑楼梯久留，也不愿放下与女儿有关的小仪式。",
     metadata: { ...base, difficulty: "easy", taste: "warm", genres: ["daily", "heartwarming"], estimatedMinutes: 10 },
     nodes: [
@@ -86,8 +86,8 @@ export const extraPuzzles: PuzzlePackage[] = [
     ],
     eyes: [
       { id: "e_button", factIds: ["f_button", "f_daughter"], weight: 3, required: true, clueText: "旧按钮承载的是女儿留下的习惯与爱。", answerAnchors: ["女儿留下", "女儿安装", "纪念女儿", "女儿做的按钮"] },
-      { id: "e_rain", factIds: ["f_rain"], weight: 1, required: true, clueText: "雨天楼梯湿滑，改变了她的日常选择。", answerAnchors: ["楼梯湿滑", "下雨路滑", "雨天不打伞"] },
-      { id: "e_memory", factIds: ["f_woman", "f_daughter"], weight: 1, required: true, clueText: "她在用小小的仪式思念女儿。", answerAnchors: ["思念女儿", "纪念女儿", "怀念女儿"] },
+      { id: "e_rain", factIds: ["f_rain"], weight: 1, required: true, clueText: "雨天楼梯湿滑，改变了她的日常选择。", answerAnchors: ["楼梯湿滑", "下雨路滑", "楼道湿滑", "不愿在湿滑楼梯久留"] },
+      { id: "e_memory", factIds: ["f_woman", "f_daughter"], weight: 1, required: true, clueText: "她在用小小的仪式思念女儿。", answerAnchors: ["思念女儿", "纪念女儿", "怀念女儿", "母亲为思念找到", "与女儿有关的小仪式"] },
     ],
     hints: [
       { level: 1, text: "她按的不是普通楼层，而是与女儿有关的记忆。", eyeIds: ["e_button"], cost: 1 },
@@ -114,7 +114,7 @@ export const extraPuzzles: PuzzlePackage[] = [
       ["q_e_cat", "邻居养了一只猫", "IRRELEVANT", ["f_neighbor"], []],
       ["q_e_weather_temperature", "当天气温是二十五度", "IRRELEVANT", ["f_rain"], []],
       ["q_e_rent", "女士刚刚租下这套房子", "UNDETERMINED", ["f_woman"], []],
-      ["q_e_sale", "邻居想购买这个按钮", "NO", ["f_neighbor", "f_button"], []],
+      ["q_e_sale", "邻居想购买这个按钮", "UNDETERMINED", ["f_neighbor", "f_button"], []],
     ],
   }),
   puzzle({
@@ -132,9 +132,9 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_experiment", type: "CONCEPT", name: "烘焙实验", attributes: { true: false } },
     ],
     eyes: [
-      { id: "e_thanks", factIds: ["f_owner", "f_friend"], weight: 3, required: true, clueText: "老板在用每天的面包报答病友当年的善意。", answerAnchors: ["报答病友", "感谢病友", "报恩", "当年帮助"] },
-      { id: "e_name", factIds: ["f_bag", "f_friend"], weight: 1, required: true, clueText: "袋子上的名字是寻找恩人的线索。", answerAnchors: ["寻找病友", "等病友", "名字是病友", "找到恩人"] },
-      { id: "e_notdead", factIds: ["f_friend", "f_dead"], weight: 1, required: true, clueText: "出院不等于去世，名字主人可能仍在等待重逢。", answerAnchors: ["没有去世", "已经出院", "病友还活着"] },
+      { id: "e_thanks", factIds: ["f_owner", "f_friend"], weight: 3, required: true, clueText: "老板在用每天的面包报答病友当年的善意。", answerAnchors: ["报答病友", "感谢病友", "报恩", "当年帮助", "用每天的面包", "再次遇见恩人"] },
+      { id: "e_name", factIds: ["f_bag", "f_friend"], weight: 1, required: true, clueText: "袋子上的名字是寻找恩人的线索。", answerAnchors: ["寻找病友", "等病友", "名字是病友", "找到恩人", "写着病友的名字", "再次遇见恩人"] },
+      { id: "e_notdead", factIds: ["f_friend", "f_dead"], weight: 1, required: true, clueText: "出院不能推出去世，老板仍在等待与病友重逢。", answerAnchors: ["没有去世", "并非去世", "病友还活着", "并不代表恩人离开人世"] },
     ],
     hints: [
       { level: 1, text: "一个不卖的面包，可能是送给某个特定的人。", eyeIds: ["e_thanks"], cost: 1 },
@@ -148,15 +148,15 @@ export const extraPuzzles: PuzzlePackage[] = [
       ["q_b_friend", "名字属于老板的病友", "YES", ["f_bag", "f_friend"], ["e_name"]],
       ["q_b_thanks", "老板想感谢当年的病友", "YES", ["f_owner", "f_friend"], ["e_thanks"]],
       ["q_b_helped", "病友曾经帮助老板", "YES", ["f_friend", "f_owner"], ["e_thanks"]],
-      ["q_b_discharged", "病友三年前出院", "YES", ["f_friend", "f_hospital"], ["e_notdead"]],
+      ["q_b_discharged", "病友三年前出院", "YES", ["f_friend", "f_hospital"], []],
       ["q_b_dead", "病友已经去世", "NO", ["f_dead", "f_friend"], ["e_notdead"]],
       ["q_b_experiment", "老板只是在做烘焙实验", "NO", ["f_experiment", "f_owner"], []],
       ["q_b_clerk", "店员知道袋子里的面包要送给谁", "UNDETERMINED", ["f_clerk", "f_friend"], []],
       ["q_b_midnight", "面包在午夜烤制", "YES", ["f_bread"], []],
       ["q_b_everyday", "老板每天烤一个面包", "YES", ["f_bread", "f_owner"], []],
       ["q_b_search", "老板想再次找到病友", "YES", ["f_owner", "f_friend"], ["e_name"]],
-      ["q_b_hospitalwork", "老板是医院医生", "NO", ["f_owner", "f_hospital"], []],
-      ["q_b_price", "面包标价一百元", "IRRELEVANT", ["f_bread"], []],
+      ["q_b_hospitalwork", "老板是医院医生", "UNDETERMINED", ["f_owner", "f_hospital"], []],
+      ["q_b_price", "面包标价一百元", "NO", ["f_bread"], []],
       ["q_b_flower", "医院门口种着玫瑰", "IRRELEVANT", ["f_hospital"], []],
       ["q_b_friendname", "病友姓张", "UNDETERMINED", ["f_friend", "f_bag"], []],
       ["q_b_breadtype", "面包是巧克力味的", "UNDETERMINED", ["f_bread"], []],
@@ -179,9 +179,9 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_ghost", type: "CONCEPT", name: "鬼魂回信", attributes: { exists: false } },
     ],
     eyes: [
-      { id: "e_self", factIds: ["f_letter", "f_keeper"], weight: 3, required: true, clueText: "守塔人把信投入邮筒，再让信件回到自己手中。", answerAnchors: ["自己寄给自己", "守塔人自己寄", "邮筒寄回", "自己写信"] },
+      { id: "e_self", factIds: ["f_letter", "f_keeper"], weight: 3, required: true, clueText: "守塔人把信投入邮筒，再让信件回到自己手中。", answerAnchors: ["自己寄给自己", "守塔人自己寄", "邮筒寄回", "自己写信", "真正寄出信件的人", "把信投进通往陆地的邮筒"] },
       { id: "e_partner", factIds: ["f_partner", "f_keeper"], weight: 2, required: true, clueText: "写信是纪念已故搭档、延续约定的仪式。", answerAnchors: ["纪念搭档", "怀念搭档", "纪念亡友", "思念搭档"] },
-      { id: "e_gull", factIds: ["f_gull", "f_letter"], weight: 1, required: true, clueText: "海鸥只是寄托思念的象征，并不是邮差。", answerAnchors: ["海鸥不送信", "象征思念", "不是海鸥送"] },
+      { id: "e_gull", factIds: ["f_gull", "f_letter"], weight: 1, required: true, clueText: "海鸥只是寄托思念的象征，并不是邮差。", answerAnchors: ["海鸥不送信", "象征思念", "不是海鸥送", "海鸥并不会把信送到远方"] },
     ],
     hints: [
       { level: 1, text: "寄信人就是收信人，这个发现并不矛盾。", eyeIds: ["e_self"], cost: 1 },
@@ -213,7 +213,7 @@ export const extraPuzzles: PuzzlePackage[] = [
   }),
   puzzle({
     id: "puz_last_train", title: "末班车的乘客", surface: "末班地铁到站后，司机发现车厢里还站着一个孩子。孩子没有哭，也没有票，只反复说要去终点站后面一站。司机按规定不能继续开车，便陪孩子坐在站台长椅上，直到一位老人喘着气跑来。",
-    solution: "孩子来自终点站后面的小镇，他的爷爷傍晚坐地铁来城里接他，却因为记错时间提前错过了返程车。孩子知道爷爷腿脚不好，又担心他一个人在路上着急，便偷偷登上反方向的地铁，想去终点站后面那一站与爷爷会合。他没有票，是因为出门太急；他不哭，是因为把这件事当成一次勇敢的冒险。司机不能擅自延长线路，于是没有破例开车，而是留在站台陪伴孩子，并通过值班人员联系了老人的家人。老人赶来时并没有责怪孩子，只是紧紧抱住他。真正让结局温暖的不是一次违规驾驶，而是司机用规则内的耐心，接住了孩子不懂风险的勇敢。孩子学会的不只是如何回家，也有人在规则之外仍愿意保护他的安全。司机的等待看似没有推动列车，却真正推动了故事走向一个安全、诚实而且可以被孩子理解的结局。",
+    solution: "孩子和爷爷住在终点站后面的小镇。傍晚爷爷带他进城，却误判时间，提前登上了返程列车；孩子发现后独自跟上末班车，想去终点站后面那一站与爷爷会合。他知道爷爷腿脚不好，担心爷爷独自赶路，所以没有票也不哭，把这次追赶当成一次勇敢的冒险。司机不能擅自延长线路，于是没有破例开车，而是留在站台陪伴孩子，并通过值班人员联系了老人的家人。老人从下一站赶回终点站，并没有责怪孩子，只是紧紧抱住他。孩子这才意识到，自己以为勇敢的追赶，也会让家人担心；但司机没有责备他，而是先确保他安全，再联系家人。真正让结局温暖的不是一次违规驾驶，而是司机用规则内的耐心，接住了孩子不懂风险的勇敢。司机的等待看似没有推动列车，却真正推动了故事走向一个安全、诚实而且可以被孩子理解的结局。",
     metadata: { ...base, difficulty: "hard", taste: "warm", genres: ["campus", "daily", "heartwarming"], estimatedMinutes: 20 },
     nodes: [
       { id: "f_child", type: "PERSON", name: "孩子", attributes: { noTicket: true } },
@@ -226,12 +226,12 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_abandon", type: "CONCEPT", name: "孩子被遗弃", attributes: { true: false } },
     ],
     eyes: [
-      { id: "e_meet", factIds: ["f_child", "f_grandpa", "f_town"], weight: 3, required: true, clueText: "孩子想越过终点站，去与走错方向的爷爷会合。", answerAnchors: ["找爷爷", "接爷爷", "和爷爷会合", "等爷爷"] },
-      { id: "e_rules", factIds: ["f_driver", "f_train"], weight: 2, required: true, clueText: "司机没有违规继续开车，而是用陪伴解决问题。", answerAnchors: ["不能继续开", "遵守规定", "陪孩子等", "司机陪伴"] },
+      { id: "e_meet", factIds: ["f_child", "f_grandpa", "f_town"], weight: 3, required: true, clueText: "孩子想去终点站后的小镇，与提前返程的爷爷会合。", answerAnchors: ["找爷爷", "接爷爷", "和爷爷会合", "与爷爷会合", "等爷爷"] },
+      { id: "e_rules", factIds: ["f_driver", "f_train"], weight: 2, required: true, clueText: "司机没有违规继续开车，而是用陪伴解决问题。", answerAnchors: ["不能继续开", "不能擅自延长线路", "遵守规定", "陪孩子等", "司机陪伴"] },
       { id: "e_brave", factIds: ["f_child", "f_grandpa"], weight: 1, required: true, clueText: "孩子不哭，是因为他把冒险当作保护爷爷的办法。", answerAnchors: ["担心爷爷", "勇敢找爷爷", "保护爷爷"] },
     ],
     hints: [
-      { level: 1, text: "终点站后面的一站，是孩子熟悉而爷爷可能走错的地方。", eyeIds: ["e_meet"], cost: 1 },
+      { level: 1, text: "爷爷可能已经提前往小镇方向返程，孩子想去下一站会合。", eyeIds: ["e_meet"], cost: 1 },
       { level: 2, text: "司机最重要的决定，可能是没有开车。", eyeIds: ["e_rules"], cost: 1 },
       { level: 3, text: "孩子并非不害怕，他只是把担心藏在了冒险后面。", eyeIds: ["e_brave"], cost: 1 },
     ],
@@ -243,7 +243,7 @@ export const extraPuzzles: PuzzlePackage[] = [
       ["q_r_continue", "司机破例继续开了车", "NO", ["f_driver", "f_train"], ["e_rules"]],
       ["q_r_bench", "司机陪孩子坐在长椅上", "YES", ["f_driver", "f_bench"], ["e_rules"]],
       ["q_r_call", "值班人员联系了孩子家人", "YES", ["f_driver", "f_grandpa"], ["e_rules"]],
-      ["q_r_miss", "爷爷错过了返程车", "YES", ["f_grandpa", "f_train"], ["e_meet"]],
+      ["q_r_miss", "爷爷提前坐上了返程车", "YES", ["f_grandpa", "f_train"], ["e_meet"]],
       ["q_r_leg", "爷爷腿脚不好", "YES", ["f_grandpa"], ["e_brave"]],
       ["q_r_cry", "孩子当场大哭", "NO", ["f_child"], []],
       ["q_r_town", "爷爷住在终点站后面的小镇", "YES", ["f_grandpa", "f_town"], ["e_meet"]],
@@ -254,7 +254,7 @@ export const extraPuzzles: PuzzlePackage[] = [
       ["q_r_seatcolor", "长椅是绿色的", "UNDETERMINED", ["f_bench"], []],
       ["q_r_rain", "站台外正在下雨", "IRRELEVANT", ["f_station"], []],
       ["q_r_ad", "车厢里贴着饮料广告", "IRRELEVANT", ["f_train"], []],
-      ["q_r_sick", "爷爷生病住院", "NO", ["f_grandpa"], []],
+      ["q_r_sick", "爷爷生病住院", "UNDETERMINED", ["f_grandpa"], []],
       ["q_r_mother", "孩子母亲姓名是李华", "IRRELEVANT", ["f_child"], []],
     ],
   }),

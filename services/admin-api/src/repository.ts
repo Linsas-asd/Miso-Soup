@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { publicPuzzle, validatePuzzle } from "../../../packages/domain/src/index.ts";
+import { parsePublishedPuzzleDocument, publicPuzzle, PUBLISHED_PUZZLES_FILENAME, validatePuzzle } from "../../../packages/domain/src/index.ts";
 import type { AdminAuditEntry } from "../../../packages/admin-contracts/src/index.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 
@@ -113,7 +113,9 @@ export class FileAdminRepository implements AdminRepository {
       .filter((puzzle) => puzzle.status === "PUBLISHED")
       .sort((a, b) => a.id.localeCompare(b.id))
       .map(publicPuzzle);
-    await atomicJson(resolve(this.dataDir, "published-puzzles.json"), { schemaVersion: 1, puzzles });
+    const document = { schemaVersion: 1 as const, puzzles };
+    parsePublishedPuzzleDocument(document);
+    await atomicJson(resolve(this.dataDir, PUBLISHED_PUZZLES_FILENAME), document);
   }
 
   async listPuzzles(): Promise<PuzzlePackage[]> {

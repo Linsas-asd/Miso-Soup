@@ -14,7 +14,8 @@ import {
   type AdminIdentity,
   type AdminUser,
 } from "../../../packages/admin-contracts/src/index.ts";
-import { createAdminSession, hashToken, readAdminSession, verifyAdminPassword } from "./auth.ts";
+import { DEFAULT_PLAYER_USERS_PATH } from "../../../packages/player-contracts/src/index.ts";
+import { createAdminSession, hasStrongAdminSecret, hashToken, readAdminSession, verifyAdminPassword } from "./auth.ts";
 import { AdminConfigurationError, loadAdminConfig } from "./config.ts";
 import { FileAdminRepository, MemoryAdminRepository, type AdminRepository } from "./repository.ts";
 
@@ -133,16 +134,23 @@ async function readPlayerUsers(filePath: string): Promise<AdminUser[]> {
   try { raw = await readFile(filePath, "utf8"); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
+    throw new ApiError(500, "PLAYER_DIRECTORY_UNAVAILABLE", "Player directory is unavailable");
   }
-  const parsed: unknown = JSON.parse(raw);
-  const values = Array.isArray(parsed) ? parsed : isRecord(parsed) && Array.isArray(parsed.users) ? parsed.users : undefined;
-  if (!values) throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", "Player directory must contain an array or a users array");
-  return values.map((value) => {
-    if (!isRecord(value) || typeof value.id !== "string" || typeof value.email !== "string"
-      || typeof value.emailVerified !== "boolean" || typeof value.createdAt !== "string") {
-      throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", "Player directory contains an invalid user");
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", "Player directory must be valid JSON"); }
+  if (!isRecord(parsed) || parsed.version !== 1 || !Array.isArray(parsed.players)) {
+    throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", "Player directory must contain {version:1,players:[...]}");
+  }
+  const ids = new Set<string>();
+  return parsed.players.map((value, index) => {
+    if (!isRecord(value) || typeof value.id !== "string" || !value.id || typeof value.email !== "string" || !value.email
+      || typeof value.emailVerified !== "boolean" || typeof value.createdAt !== "string" || !Number.isFinite(Date.parse(value.createdAt))
+      || (value.displayName !== undefined && typeof value.displayName !== "string")) {
+      throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", `Player directory contains an invalid user at index ${index}`);
     }
+    if (ids.has(value.id)) throw new ApiError(500, "PLAYER_DIRECTORY_INVALID", `Player directory contains duplicate user ${value.id}`);
+    ids.add(value.id);
     return {
       id: value.id,
       email: value.email,

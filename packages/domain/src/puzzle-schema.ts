@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type AgeRating, type Difficulty, type FactGraph, type FactType, type Genre, type HorrorLevel, type PuzzlePackage, type PuzzleStatus, type Taste, type ValidationIssue, type ValidationResult } from "./types.ts";
+import { SCHEMA_VERSION, type AgeRating, type Difficulty, type FactGraph, type FactType, type Genre, type HorrorLevel, type PublicPuzzle, type PuzzlePackage, type PuzzleStatus, type Taste, type ValidationIssue, type ValidationResult } from "./types.ts";
 import { isIsoDate, isNonEmptyString, isRecord, isStringArray, oneOf } from "./errors.ts";
 
 const difficulties: readonly Difficulty[] = ["beginner", "easy", "medium", "hard", "hell"];
@@ -206,13 +206,13 @@ export function validatePuzzle(input: unknown, options: PuzzleValidationOptions 
   return issues.length === 0 ? { ok: true, value: input as unknown as PuzzlePackage, issues } : { ok: false, issues };
 }
 
-export function publicPuzzle(puzzle: PuzzlePackage): Record<string, unknown> {
+export function publicPuzzle(puzzle: PuzzlePackage): PublicPuzzle {
   return {
     id: puzzle.id,
     version: puzzle.version,
     title: puzzle.title,
     surface: puzzle.surface,
-    metadata: puzzle.metadata,
+    metadata: structuredClone(puzzle.metadata),
     status: "PUBLISHED",
     suggestedQuestions: puzzle.questionPolicies.filter((policy) => policy.standard).slice(0, 4).map((policy) => policy.examples[0] ?? ""),
     isTutorial: puzzle.metadata.isTutorial ?? false,

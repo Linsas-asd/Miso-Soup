@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { DEFAULT_ADMIN_WEB_ORIGIN, type AdminConfig } from "../../../packages/admin-contracts/src/index.ts";
+import { decodeAdminPasswordHash, hasStrongAdminSecret } from "./auth.ts";
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -13,6 +14,12 @@ export class AdminConfigurationError extends Error {
 function required(env: Environment, name: string): string {
   const value = env[name]?.trim();
   if (!value) throw new AdminConfigurationError(`${name} is required`);
+  return value;
+}
+
+function secret(env: Environment, name: string): string {
+  const value = required(env, name);
+  if (!hasStrongAdminSecret(value)) throw new AdminConfigurationError(`${name} must contain at least 32 bytes`);
   return value;
 }
 
@@ -38,19 +45,23 @@ function origins(value: string | undefined): string[] {
 }
 
 export function assertArgon2idHash(value: string, name = "ADMIN_PASSWORD_HASH"): void {
-  if (!/^\$argon2id\$v=19\$m=\d+,t=\d+,p=\d+\$[^$]+\$[^$]+$/.test(value)) {
-    throw new AdminConfigurationError(`${name} must be an Argon2id PHC hash`);
+  if (!decodeAdminPasswordHash(value)) {
+    throw new AdminConfigurationError(`${name} must be an Argon2id PHC hash with m>=19456, t>=2, p>=1, a 16-byte salt and a 32-byte tag`);
   }
 }
 
 export function loadAdminConfig(env: Environment = process.env, cwd = process.cwd()): AdminConfig {
-  const sessionSecret = required(env, "ADMIN_SESSION_SECRET");
+  const sessionSecret = secret(env, "ADMIN_SESSION_SECRET");
+  const playerSessionSecret = env.PLAYER_SESSION_SECRET?.trim();
+  if (playerSessionSecret && sessionSecret === playerSessionSecret) {
+    throw new AdminConfigurationError("ADMIN_SESSION_SECRET must not reuse PLAYER_SESSION_SECRET");
+  }
   const email = required(env, "ADMIN_EMAIL").toLowerCase();
   const passwordHash = required(env, "ADMIN_PASSWORD_HASH");
-  const actionConfirmation = required(env, "ADMIN_ACTION_CONFIRMATION");
+  const actionConfirmation = secret(env, "ADMIN_ACTION_CONFIRMATION");
   assertArgon2idHash(passwordHash);
   const host = env.ADMIN_API_HOST?.trim() || "127.0.0.1";
-  const playerDataDir = env.PLAYER_DATA_DIR?.trim() || resolve(cwd, "data", "players");
+  const playerDataDir = env.PLAYER_DATA_DIR?.trim() || resolve(cwd, "data", "player");
   return {
     host,
     port: port(env.ADMIN_API_PORT),

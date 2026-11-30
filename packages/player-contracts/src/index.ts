@@ -1,4 +1,7 @@
+import type { PublicPuzzle } from "../../domain/src/types.ts";
+
 export const PLAYER_AUDIENCE = "player-api" as const;
+export const DEFAULT_PLAYER_USERS_PATH = "data/player/players.json";
 
 export interface PlayerUser {
   id: string;
@@ -76,16 +79,9 @@ export interface EmailProvider {
   isConfigured?(): Promise<boolean>;
 }
 
-export interface PuzzleCatalogItem {
-  id: string;
-  version: number;
-  title: string;
-  surface: string;
-  difficulty?: string;
-  estimatedMinutes?: number;
-  tags?: string[];
-}
+export type PuzzleCatalogItem = PublicPuzzle;
 
 export interface PuzzleCatalog {
+  schemaVersion: 1;
   puzzles: PuzzleCatalogItem[];
 }

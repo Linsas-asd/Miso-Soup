@@ -63,14 +63,13 @@ const rockingChair = createPuzzle({
   eyes: [
     { id: "e_condition", factIds: ["f_mother", "f_dementia"], weight: 3, required: true, clueText: "母亲患病，记忆停留在丈夫仍在的过去。", answerAnchors: ["阿尔茨海默", "老年痴呆", "记忆停留在过去", "患病记忆"] },
     { id: "e_husband", factIds: ["f_husband", "f_chair", "f_tea"], weight: 1, required: true, clueText: "摇椅与两杯茶都源于对亡夫的习惯。", answerAnchors: ["丈夫生前", "亡夫习惯", "思念丈夫"] },
-    { id: "e_nickname", factIds: ["f_nickname", "f_daughter"], weight: 1, required: true, clueText: "母亲把女儿认成过去的自己或丈夫。", answerAnchors: ["把女儿认成", "认错人", "记忆混乱"] },
-    { id: "e_choice", factIds: ["f_company", "f_lock"], weight: 2, required: true, clueText: "女儿选择保留旧物并陪伴，而不是纠正母亲。", answerAnchors: ["陪伴母亲", "保留摇椅", "顺着母亲", "陪伴保护"] },
+    { id: "e_nickname", factIds: ["f_nickname", "f_daughter"], weight: 1, required: true, clueText: "母亲把女儿认成年轻时的自己。", answerAnchors: ["把女儿认成", "认错人", "记忆混乱"] },
+    { id: "e_choice", factIds: ["f_company", "f_lock"], weight: 2, required: true, clueText: "女儿选择保留旧物并陪伴，而不是纠正母亲。", answerAnchors: ["陪伴母亲", "保留摇椅", "顺着母亲", "陪伴保护", "陪母亲喝茶", "不再强行收走摇椅"] },
   ],
   hints: [
     { level: 1, text: "先确认母亲为什么每天都摆两杯茶。", eyeIds: ["e_husband"], cost: 1 },
     { level: 2, text: "母亲不是忘记了丈夫，而是记忆停在了过去。", eyeIds: ["e_condition"], cost: 1 },
-    { level: 3, text: "乳名说明女儿被母亲认成了另一个人。", eyeIds: ["e_nickname"], cost: 1 },
-    { level: 4, text: "女儿最终选择保护母亲的记忆，而不是纠正现实。", eyeIds: ["e_choice"], cost: 2 },
+    { level: 3, text: "乳名说明女儿被认成过去的自己；女儿选择保护记忆，而不是纠正现实。", eyeIds: ["e_nickname", "e_choice"], cost: 1 },
   ],
   rows: [
     ["q_daughter_alive", "女儿仍然活着", "YES", ["f_daughter"], []],
@@ -86,7 +85,8 @@ const rockingChair = createPuzzle({
     ["q_wait_afternoon", "母亲每天午后在等人", "YES", ["f_waiting"], []],
     ["q_wait_husband", "母亲等待的是去世的丈夫", "YES", ["f_waiting", "f_husband"], ["e_husband"]],
     ["q_nickname_true", "母亲叫出了女儿的乳名", "YES", ["f_nickname"], ["e_nickname"]],
-    ["q_daughter_husband", "母亲把女儿认成了丈夫", "YES", ["f_nickname", "f_daughter", "f_husband"], ["e_nickname"]],
+    ["q_daughter_husband", "母亲把女儿认成了丈夫", "NO", ["f_nickname", "f_daughter", "f_husband"], []],
+    ["q_daughter_self", "母亲把女儿认成了年轻时的自己", "YES", ["f_nickname", "f_daughter", "f_mother"], ["e_nickname"]],
     ["q_daughter_stranger", "母亲把女儿认成了陌生人", "NO", ["f_nickname", "f_daughter"], []],
     ["q_ghost_exists", "丈夫变成了鬼魂回来", "NO", ["f_ghost", "f_husband"], []],
     ["q_theft_happened", "家里发生了入室盗窃", "NO", ["f_theft"], []],
@@ -95,6 +95,8 @@ const rockingChair = createPuzzle({
     ["q_daughter_company", "女儿选择陪伴母亲", "YES", ["f_company", "f_daughter"], ["e_choice"]],
     ["q_daughter_corrects", "女儿不断纠正母亲的记忆", "NO", ["f_company", "f_dementia"], []],
     ["q_chair_removed", "女儿最后收走了摇椅", "NO", ["f_chair", "f_company"], []],
+    ["q_mother_teacher", "母亲年轻时曾经是老师", "UNDETERMINED", ["f_mother"], []],
+    ["q_daughter_employer", "女儿所在公司的名称是星河集团", "IRRELEVANT", ["f_daughter"], []],
   ],
 });
 

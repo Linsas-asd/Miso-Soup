@@ -10,6 +10,12 @@ interface TokenPayload {
   exp: number;
 }
 
+export const ADMIN_PASSWORD_PARAMETERS = { memory: 19_456, passes: 2, parallelism: 1, saltLength: 16, tagLength: 32 } as const;
+
+export function hasStrongAdminSecret(value: string | undefined): value is string {
+  return typeof value === "string" && Buffer.byteLength(value, "utf8") >= 32;
+}
+
 export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -24,33 +30,55 @@ function equal(left: string, right: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function verifyAdminPassword(passwordHash: string, password: string): boolean {
-  const match = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([^$]+)\$([^$]+)$/.exec(passwordHash);
-  if (!match) return false;
-  const memoryCost = Number(match[1]);
-  const timeCost = Number(match[2]);
+interface DecodedAdminPasswordHash {
+  memory: number;
+  passes: number;
+  parallelism: number;
+  salt: Buffer;
+  expected: Buffer;
+}
+
+export function decodeAdminPasswordHash(value: string): DecodedAdminPasswordHash | undefined {
+  const match = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+={0,2})\$([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match?.[1] || !match[2] || !match[3] || !match[4] || !match[5]) return undefined;
+  const memory = Number(match[1]);
+  const passes = Number(match[2]);
   const parallelism = Number(match[3]);
-  if (![memoryCost, timeCost, parallelism].every(Number.isSafeInteger) || memoryCost < 8 || memoryCost > 524_288
-    || timeCost < 1 || timeCost > 10 || parallelism < 1 || parallelism > 16) return false;
+  if (![memory, passes, parallelism].every(Number.isSafeInteger)
+    || memory < ADMIN_PASSWORD_PARAMETERS.memory || memory > 524_288
+    || passes < ADMIN_PASSWORD_PARAMETERS.passes || passes > 10
+    || parallelism < ADMIN_PASSWORD_PARAMETERS.parallelism || parallelism > 16) return undefined;
   try {
-    const salt = Buffer.from(match[4] ?? "", "base64");
-    const expected = Buffer.from(match[5] ?? "", "base64");
-    if (salt.length < 8 || expected.length === 0) return false;
+    const salt = Buffer.from(match[4], "base64");
+    const expected = Buffer.from(match[5], "base64");
+    if (salt.length !== ADMIN_PASSWORD_PARAMETERS.saltLength || expected.length !== ADMIN_PASSWORD_PARAMETERS.tagLength
+      || salt.toString("base64") !== match[4] || expected.toString("base64") !== match[5]) return undefined;
+    return { memory, passes, parallelism, salt, expected };
+  } catch {
+    return undefined;
+  }
+}
+
+export function verifyAdminPassword(passwordHash: string, password: string): boolean {
+  const decoded = decodeAdminPasswordHash(passwordHash);
+  if (!decoded) return false;
+  try {
     const calculated = argon2Sync("argon2id", {
       message: password,
-      nonce: salt,
-      parallelism,
-      tagLength: expected.length,
-      memory: memoryCost,
-      passes: timeCost,
+      nonce: decoded.salt,
+      parallelism: decoded.parallelism,
+      tagLength: decoded.expected.length,
+      memory: decoded.memory,
+      passes: decoded.passes,
     });
-    return calculated.length === expected.length && timingSafeEqual(calculated, expected);
+    return timingSafeEqual(decoded.expected, calculated);
   } catch {
     return false;
   }
 }
 
 export function createAdminSession(admin: AdminIdentity, secret: string, now: Date): { token: string; session: AdminSession } {
+  if (!hasStrongAdminSecret(secret)) throw new Error("ADMIN_SESSION_SECRET must contain at least 32 bytes");
   const issuedAt = Math.floor(now.getTime() / 1000);
   const payload: TokenPayload = {
     sub: admin.id,
@@ -75,6 +103,7 @@ export function createAdminSession(admin: AdminIdentity, secret: string, now: Da
 }
 
 export function readAdminSession(token: string, secret: string, now: Date): AdminSession | undefined {
+  if (!hasStrongAdminSecret(secret)) return undefined;
   const parts = token.split(".");
   if (parts.length !== 3) return undefined;
   const [version, body, providedSignature] = parts;
