@@ -1,0 +1,66 @@
+
+> turtle-soup-desktop@0.2.2 dist:win
+> npm run build:desktop && electron-builder --win portable nsis --x64
+
+
+> turtle-soup-desktop@0.2.2 build:desktop
+> npm run build && esbuild apps/desktop/main.ts --bundle --platform=node --format=esm --target=node24 --external:electron --outfile=dist/desktop/main.mjs && esbuild apps/desktop/preload.ts --bundle --platform=node --format=cjs --target=node24 --external:electron --outfile=dist/desktop/preload.cjs
+
+
+> turtle-soup-desktop@0.2.2 build
+> npm run assets && vite build --config apps/web/vite.config.ts && vite build --config apps/admin-web/vite.config.ts
+
+
+> turtle-soup-desktop@0.2.2 assets
+> node scripts/generate-assets.mjs
+
+Generated offline WAV audio, PNG/ICO icon and license.
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 21 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                   0.90 kB │ gzip:  0.51 kB
+dist/web/assets/index-BLKuUwDL.css   40.20 kB │ gzip:  9.33 kB
+dist/web/assets/index-4a7VfJUM.js   280.51 kB │ gzip: 86.91 kB
+
+[32m✓ built in 191ms[39m
+[36mvite v8.4.0 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 19 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/admin-web/index.html                   0.84 kB │ gzip:  0.52 kB
+dist/admin-web/assets/index-D_a0gHIm.css    6.10 kB │ gzip:  2.16 kB
+dist/admin-web/assets/index-CrwedmYe.js   240.12 kB │ gzip: 76.56 kB
+
+[32m✓ built in 88ms[39m
+
+  dist\desktop\main.mjs  140.2kb
+
+Done in 6ms
+
+  dist\desktop\preload.cjs  943b
+
+Done in 3ms
+  • electron-builder  version=26.18.0 os=10.0.26300
+  • loaded configuration  file=package.json ("build" field)
+  • description is missed in the package.json  appPackageFile=E:\海龟\package.json
+  • author is missed in the package.json  appPackageFile=E:\海龟\package.json
+  • executing @electron/rebuild  electronVersion=45.5.0 arch=x64 buildFromSource=false workspaceRoot=E:\海龟 projectDir=./ appDir=./
+  • installing native dependencies  arch=x64
+  • completed installing native dependencies
+  • packaging       platform=win32 arch=x64 electron=45.5.0 appOutDir=release\0.2.2\win-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=E:\海龟\release\0.2.2\win-unpacked
+  • searching for node modules  pm=npm searchDir=E:\海龟
+  • updating asar integrity executable resource  executablePath=release\0.2.2\win-unpacked\谜汤.exe
+  • no code signing certificate configured, signing is skipped  path=release\0.2.2\win-unpacked\谜汤.exe
+  • building        target=portable file=release\0.2.2\谜汤-0.2.2-portable.exe archs=x64
+  • no code signing certificate configured, signing is skipped  path=C:\Users\ADMINI~1\AppData\Local\Temp\t-lsmaVW\elevate-staging-1\resources\elevate.exe
+  • no code signing certificate configured, signing is skipped  path=release\0.2.2\谜汤-0.2.2-portable.exe
+  • building        target=nsis file=release\0.2.2\谜汤-0.2.2-安装包.exe archs=x64 oneClick=false perMachine=false
+  • no code signing certificate configured, signing is skipped  path=C:\Users\ADMINI~1\AppData\Local\Temp\t-lsmaVW\elevate-staging-3\resources\elevate.exe
+  • no code signing certificate configured, signing is skipped  path=release\0.2.2\谜汤-0.2.2-安装包.__uninstaller.exe
+  • no code signing certificate configured, signing is skipped  path=release\0.2.2\谜汤-0.2.2-安装包.exe
+  • building block map  blockMapFile=release\0.2.2\谜汤-0.2.2-安装包.exe.blockmap

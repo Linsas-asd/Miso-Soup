@@ -2,6 +2,7 @@ import { spawn, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
 
 const installer = resolve(process.argv[2] ?? "");
 const portable = resolve(process.argv[3] ?? "");
@@ -9,7 +10,7 @@ const outputDirectory = resolve("release/verification");
 const debuggingPort = 9338;
 if (!installer || !portable) throw new Error("Usage: node scripts/verify-nsis.mjs <installer.exe> <portable.exe>");
 await mkdir(outputDirectory, { recursive: true });
-const testDirectory = await mkdtemp(join(outputDirectory, "nsis-test-"));
+const testDirectory = await mkdtemp(join(tmpdir(), "mitang-nsis-test-"));
 const installDirectory = join(testDirectory, "install");
 const profile = join(testDirectory, "profile");
 const installedExecutable = join(installDirectory, "谜汤.exe");

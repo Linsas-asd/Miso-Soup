@@ -112,13 +112,13 @@ try {
   evidence.legacySave = { clientStatePath, gamesPath: join(profile, "save", "games.json") };
 
   await launch(currentArtifact, 9342);
-  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), "V0.2.1 automatic legacy restore");
+  await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), "current packaged app automatic legacy restore");
   const restored = await evaluate(async (gameId) => {
     const response = await fetch(`/api/games/${gameId}`);
     const body = await response.json();
     return { status: response.status, version: body.data.state.version, answers: body.data.state.answers.length, note: document.querySelector("textarea[aria-label='推理笔记']")?.value ?? "" };
   }, legacy.gameId);
-  check("V0.2.1 restores V0.2 game operations and notes", restored.status === 200 && restored.version === 1 && restored.answers === 1 && restored.note === "V0.2 独立测试笔记", restored);
+  check("current packaged app restores V0.2 game operations and notes", restored.status === 200 && restored.version === 1 && restored.answers === 1 && restored.note === "V0.2 独立测试笔记", restored);
   evidence.sha256 = { legacy: await sha256(legacyArtifact), current: await sha256(currentArtifact) };
   evidence.passed = true;
 } catch (error) {

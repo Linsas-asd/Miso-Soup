@@ -1,9 +1,9 @@
 {
-  "startedAt": "2026-11-30T08:05:28.354Z",
-  "installer": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-安装包.exe",
-  "portable": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
-  "installDirectory": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install",
-  "profile": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\profile",
+  "startedAt": "2026-11-30T08:58:41.191Z",
+  "installer": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-安装包.exe",
+  "portable": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
+  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\profile",
   "checks": [
     {
       "name": "installer process exits successfully",
@@ -15,13 +15,13 @@
     {
       "name": "silent NSIS installation",
       "passed": true,
-      "details": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install\\谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install\\谜汤.exe"
     },
     {
       "name": "installed app creates an independent test save",
       "passed": true,
       "details": {
-        "gameId": "187e6654-ca83-43b8-a068-beedda1c7b72",
+        "gameId": "cfbf3ed7-cddb-422a-a24f-f880f55fd003",
         "puzzleId": "puz_tutorial_light",
         "hintStatus": 200
       }
@@ -52,7 +52,7 @@
     {
       "name": "NSIS uninstaller exists",
       "passed": true,
-      "details": "E:\\海龟\\release\\verification\\nsis-test-0V8P9z\\install\\Uninstall 谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-CHA2dT\\install\\Uninstall 谜汤.exe"
     },
     {
       "name": "installer process exits successfully",
@@ -73,7 +73,7 @@
       "name": "portable can resume save retained after uninstall",
       "passed": true,
       "details": {
-        "savedId": "187e6654-ca83-43b8-a068-beedda1c7b72",
+        "savedId": "cfbf3ed7-cddb-422a-a24f-f880f55fd003",
         "status": 200,
         "version": 1,
         "continueAvailable": true,
@@ -89,8 +89,8 @@
   ],
   "exceptions": [],
   "sha256": {
-    "installer": "dd91db669c285f51e71200535524a2cb5f5df53981ee9992db93d518eec31731",
-    "portable": "a4f9a5abecaf7304daf72d88efc50d5de8b9fd39d327c4ade2c4ee321fb229a8"
+    "installer": "73f06958b1b60eb855f364545999beaaccd0a49947837c386a7c377dfc2c287b",
+    "portable": "8058351c7de7c5a2ff7017c484add41eee65666599aea314d66cce674d0dc681"
   },
   "passed": true
 }

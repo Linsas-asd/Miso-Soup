@@ -134,6 +134,19 @@ async function rect(selector, text) {
   }, selector, text);
 }
 
+async function drawerLayout() {
+  return evaluate(() => {
+    const panel = document.querySelector(".side-panel");
+    const children = [...panel.children].filter((element) => element.getClientRects().length > 0 && element.getBoundingClientRect().height > 0);
+    return {
+      display: getComputedStyle(panel).display,
+      noOverlap: children.slice(1).every((child, index) => child.getBoundingClientRect().top >= children[index].getBoundingClientRect().bottom - 1),
+      noClippedClues: document.querySelector(".clue-book").scrollHeight <= document.querySelector(".clue-book").clientHeight + 1,
+      noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+}
+
 async function click(selector, text) {
   const point = await waitFor(async () => await rect(selector, text), 10_000, `${selector} ${text ?? ""}`);
   await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
@@ -296,6 +309,8 @@ try {
     return { dialog: drawer.getAttribute("role") === "dialog", modal: drawer.getAttribute("aria-modal") === "true", focusInside: drawer.contains(document.activeElement) };
   });
   check("1080x720 drawer is a focused modal", drawerClosed && drawerSemantics.dialog && drawerSemantics.modal && drawerSemantics.focusInside && (await evaluate(() => document.documentElement.scrollWidth <= innerWidth)), drawerSemantics);
+  const mediumDrawerLayout = await drawerLayout();
+  check("1080x720 drawer sections do not overlap", mediumDrawerLayout.display === "flex" && mediumDrawerLayout.noOverlap && mediumDrawerLayout.noClippedClues && mediumDrawerLayout.noHorizontalOverflow, mediumDrawerLayout);
   await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   check("drawer Tab focus stays contained", await evaluate(() => document.querySelector(".side-panel").contains(document.activeElement)));
@@ -305,6 +320,17 @@ try {
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "drawer closed with Escape");
   check("Escape closes drawer and restores trigger focus", await evaluate(() => document.activeElement?.classList.contains("clue-drawer-toggle")));
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 718, height: 772, deviceScaleFactor: 1.5, mobile: false });
+  await click(".clue-drawer-toggle");
+  await waitFor(() => evaluate(() => document.querySelector(".side-panel").classList.contains("open")), 5_000, "narrow clue drawer opened");
+  const narrowDrawerLayout = await drawerLayout();
+  check("718x772 narrow drawer uses non-overlapping single-column sections", narrowDrawerLayout.display === "flex" && narrowDrawerLayout.noOverlap && narrowDrawerLayout.noClippedClues && narrowDrawerLayout.noHorizontalOverflow, narrowDrawerLayout);
+  const narrowDrawerScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(join(outputDirectory, "desktop-clue-drawer-718.png"), Buffer.from(narrowDrawerScreenshot.data, "base64"));
+  evidence.narrowDrawerScreenshot = join(outputDirectory, "desktop-clue-drawer-718.png");
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "narrow drawer closed");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
 
   const questions = [
@@ -314,6 +340,17 @@ try {
     ["老人是来借钱的吗", "否"],
   ];
   for (const [index, [question, expected]] of questions.entries()) await ask(question, expected, index + 1, index === 1, index === 0);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 718, height: 772, deviceScaleFactor: 1.5, mobile: false });
+  await click(".clue-drawer-toggle");
+  await waitFor(() => evaluate(() => document.querySelector(".side-panel").classList.contains("open")), 5_000, "populated narrow clue drawer opened");
+  const populatedDrawerLayout = await drawerLayout();
+  check("718x772 populated clue drawer remains non-overlapping", populatedDrawerLayout.display === "flex" && populatedDrawerLayout.noOverlap && populatedDrawerLayout.noClippedClues && populatedDrawerLayout.noHorizontalOverflow, populatedDrawerLayout);
+  const populatedDrawerScreenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
+  await writeFile(join(outputDirectory, "desktop-clue-drawer-718.png"), Buffer.from(populatedDrawerScreenshot.data, "base64"));
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor(() => evaluate(() => !document.querySelector(".side-panel").classList.contains("open")), 5_000, "populated narrow drawer closed");
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
   await click(".topbar button[aria-label='重播旁白']");
   await waitFor(async () => (await text(".speech-bar p")) === "否", 5_000, "narration replay from the beginning");
   check("stopped narration button explicitly replays from the beginning", await evaluate(() => document.querySelector(".topbar button[aria-label='重播旁白']") !== null || document.querySelector(".topbar button[aria-label='暂停旁白']") !== null));
@@ -339,7 +376,8 @@ try {
   const diagnostics = await readFile(join(profile, "diagnostics.log"), "utf8").catch(() => "");
   check("sanitized diagnostics exist without questions, notes or credentials", diagnostics.length > 0 && !diagnostics.includes("老人夜间看不清吗") && !diagnostics.includes("善意") && !/password|token|secret/i.test(diagnostics), diagnostics.slice(-500));
   check("local API port is reallocated after restart", secondOrigin !== firstOrigin, { firstOrigin, secondOrigin });
-  await click("button", "设置");
+  await click(".topbar .ghost", "设置");
+  await waitFor(() => evaluate(() => document.querySelector(".modal-title button[aria-label='关闭']") !== null), 5_000, "settings reopened after restart");
   check("audio setting survives packaged restart", (await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-audio-settings"]).narrationVolume)) === narrationVolume);
   await click(".modal-title button[aria-label='关闭']");
   if (await rect("button", "继续上局")) await click("button", "继续上局");

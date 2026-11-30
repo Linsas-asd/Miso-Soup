@@ -1,7 +1,7 @@
 {
-  "artifact": "E:\\海龟\\release\\v021-final-2\\谜汤-0.2.1-portable.exe",
+  "artifact": "E:\\海龟\\release\\0.2.2\\谜汤-0.2.2-portable.exe",
   "degradedAudio": false,
-  "startedAt": "2026-11-30T07:55:44.935Z",
+  "startedAt": "2026-11-30T09:01:00.284Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -10,7 +10,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:58582"
+      "details": "http://127.0.0.1:57828"
     },
     {
       "name": "main menu is accessible",
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "name": "V0.2.1 menu label",
+      "name": "V0.2.2 menu label",
       "passed": true
     },
     {
@@ -134,12 +134,32 @@
       }
     },
     {
+      "name": "1080x720 drawer sections do not overlap",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "noClippedClues": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
       "name": "drawer Tab focus stays contained",
       "passed": true
     },
     {
       "name": "Escape closes drawer and restores trigger focus",
       "passed": true
+    },
+    {
+      "name": "718x772 narrow drawer uses non-overlapping single-column sections",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "noClippedClues": true,
+        "noHorizontalOverflow": true
+      }
     },
     {
       "name": "Chinese IME composition remains unsubmitted",
@@ -186,6 +206,16 @@
       }
     },
     {
+      "name": "718x772 populated clue drawer remains non-overlapping",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "noClippedClues": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
       "name": "stopped narration button explicitly replays from the beginning",
       "passed": true
     },
@@ -211,14 +241,14 @@
     {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-11-30T07:55:53.235Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":58582,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-LRLoyW\\\\save\"}\n{\"at\":\"2026-11-30T07:56:05.270Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":58995,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-LRLoyW\\\\save\"}\n"
+      "details": "{\"at\":\"2026-11-30T09:01:09.130Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":57828,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-Zqu0Ue\\\\save\"}\n{\"at\":\"2026-11-30T09:01:21.243Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":63503,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-Zqu0Ue\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:58582",
-        "secondOrigin": "http://127.0.0.1:58995"
+        "firstOrigin": "http://127.0.0.1:57828",
+        "secondOrigin": "http://127.0.0.1:63503"
       }
     },
     {
@@ -243,7 +273,7 @@
       "details": [
         "4",
         "1",
-        "0:13",
+        "0:12",
         "否"
       ]
     },
@@ -275,80 +305,81 @@
   "blockedAudioRequests": 0,
   "apiResponses": [
     {
-      "url": "http://127.0.0.1:58582/api/puzzles",
+      "url": "http://127.0.0.1:57828/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/health",
+      "url": "http://127.0.0.1:57828/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/games",
+      "url": "http://127.0.0.1:57828/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:57828/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:57828/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:57828/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:57828/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58582/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:57828/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 400
     },
     {
-      "url": "http://127.0.0.1:58995/api/puzzles",
+      "url": "http://127.0.0.1:63503/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/health",
+      "url": "http://127.0.0.1:63503/api/games/62f605be-09b6-4f0c-9392-100ef49db61c",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc",
+      "url": "http://127.0.0.1:63503/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/puzzles",
+      "url": "http://127.0.0.1:63503/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:63503/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/commands",
+      "url": "http://127.0.0.1:63503/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc",
+      "url": "http://127.0.0.1:63503/api/games/62f605be-09b6-4f0c-9392-100ef49db61c",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:58995/api/games/9b48af48-0a1e-41af-80d0-336f006752dc/reveal",
+      "url": "http://127.0.0.1:63503/api/games/62f605be-09b6-4f0c-9392-100ef49db61c/reveal",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:58582"
+      "url": "http://127.0.0.1:57828"
     },
     {
-      "url": "http://127.0.0.1:58995"
+      "url": "http://127.0.0.1:63503"
     }
   ],
   "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-game.png",
   "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-game-1280-high-dpi.png",
+  "narrowDrawerScreenshot": "E:\\海龟\\release\\verification\\desktop-clue-drawer-718.png",
   "screenshot": "E:\\海龟\\release\\verification\\desktop-reveal.png",
   "passed": true
 }

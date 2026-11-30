@@ -441,7 +441,8 @@ html { font-size: calc(16px * var(--font-scale, 1)); }
 .notes-footer { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 8px; margin-top: 5px; }
 .notes-footer .text-button { font-size: 9px; padding: 2px; }
 
-.side-panel { min-width: 0; overflow-y: auto; padding: 22px 17px 28px; gap: 17px; border-left: 1px solid var(--line); background: rgba(17, 23, 28, .95); }
+.side-panel { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; padding: 22px 17px 28px; gap: 17px; border-left: 1px solid var(--line); background: rgba(17, 23, 28, .95); }
+.side-panel > * { flex: 0 0 auto; }
 .clue-book { padding: 0; border: 0; background: none; min-height: 0; }
 .clue-progress { display: flex; gap: 13px; align-items: center; }
 .progress-ring { --progress: 0deg; width: 54px; height: 54px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--progress), rgba(233, 225, 213, .08) 0); position: relative; }
