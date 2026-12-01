@@ -1,7 +1,9 @@
 import type { PublicPuzzle } from "../../domain/src/types.ts";
+import type { ReviewerApplication } from "../../reviewer-contracts/src/index.ts";
 
 export const PLAYER_AUDIENCE = "player-api" as const;
 export const DEFAULT_PLAYER_USERS_PATH = "data/player/players.json";
+export const DEFAULT_REVIEWER_DECISIONS_PATH = "data/admin/reviewer-decisions.json";
 
 export interface PlayerUser {
   id: string;
@@ -63,6 +65,8 @@ export interface PlayerStore {
   countNotesForUser(userId: string): Promise<number>;
   getSendThrottle(key: string): Promise<SendThrottle | undefined>;
   putSendThrottle(throttle: SendThrottle): Promise<void>;
+  getReviewerApplication(userId: string): Promise<ReviewerApplication | undefined>;
+  putReviewerApplication(application: ReviewerApplication): Promise<void>;
   health(): Promise<{ ok: boolean }>;
 }
 

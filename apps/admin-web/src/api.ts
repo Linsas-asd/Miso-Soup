@@ -5,8 +5,18 @@ import {
   type AdminIdentity,
   type AdminUser,
 } from "../../../packages/admin-contracts/src/index.ts";
+import type {
+  AssistRun,
+  ReviewAssignment,
+  ReviewerApplication,
+  ReviewerStatus,
+  ReviewerSummary,
+} from "../../../packages/reviewer-contracts/src/index.ts";
 import type { KnowledgeBaseDocument, PlaytestTranscriptItem, ReviewScores, TopicIdea } from "../../../packages/domain/src/knowledge.ts";
+import type { ContentAssistDocument, PublicContentAssist } from "../../../packages/domain/src/content-assist.ts";
 import type { StoredKnowledgeRecord } from "../../../services/admin-api/src/repository.ts";
+import type { AdminAccountSummary } from "../../../services/admin-api/src/admin-store.ts";
+import type { HostConfigVersion, PublicHostConfig } from "../../../packages/domain/src/host-config.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 
 const API_URL = (import.meta.env.VITE_ADMIN_API_URL || DEFAULT_ADMIN_API_ORIGIN).replace(/\/$/, "");
@@ -76,7 +86,7 @@ export const adminApi = {
     method: "POST",
     body: JSON.stringify({ email, password }),
   }, false),
-  me: () => call<{ admin: AdminIdentity }>("/api/admin/me"),
+  me: () => call<{ admin: AdminIdentity; epoch: number; role: "owner" | "operator"; account?: AdminAccountSummary }>("/api/admin/me"),
   logout: () => post("/api/admin/logout", {}),
   puzzles: () => call<PuzzlePackage[]>("/api/admin/puzzles"),
   puzzle: (id: string) => call<{ puzzle: PuzzlePackage; record: StoredKnowledgeRecord }>(`/api/admin/puzzles/${encodeURIComponent(id)}`),
@@ -89,4 +99,40 @@ export const adminApi = {
   decideIdea: (id: string, decision: "APPROVED" | "REJECTED", reason: string, confirmation: string) => post(`/api/admin/ideas/${encodeURIComponent(id)}/decision`, { decision, reason }, confirmation),
   transition: (id: string, action: "auto-check" | "human-review" | "playtest" | "approve" | "publish" | "deprecate" | "rollback", reason: string, confirmation: string, payload: Record<string, unknown> = {}) =>
     post(`/api/admin/puzzles/${encodeURIComponent(id)}/${action}`, { ...payload, reason }, confirmation),
+  hostConfig: () => call<{ document: PublicHostConfig; resolved: HostConfigVersion | null }>("/api/admin/host-config"),
+  createHostConfig: (input: Record<string, unknown>, reason: string, confirmation: string) => post("/api/admin/host-config", { ...input, reason }, confirmation),
+  testHostConfig: (version: number, reason: string, confirmation: string) => post("/api/admin/host-config/test", { version, reason }, confirmation),
+  activateHostConfig: (version: number, reason: string, confirmation: string) => post("/api/admin/host-config/activate", { version, reason }, confirmation),
+  rollbackHostConfig: (reason: string, confirmation: string) => post("/api/admin/host-config/rollback", { reason }, confirmation),
+  accounts: () => call<AdminAccountSummary[]>("/api/admin/accounts"),
+  reviewers: () => call<{ reviewers: ReviewerSummary[]; applications: ReviewerApplication[]; assignments: ReviewAssignment[] }>("/api/admin/reviewers"),
+  inviteReviewer: (input: Record<string, unknown>, reason: string, confirmation: string) => post("/api/admin/reviewers/invite", { ...input, reason }, confirmation),
+  setReviewerStatus: (id: string, status: Exclude<ReviewerStatus, "INVITED">, note: string, reason: string, confirmation: string) =>
+    post(`/api/admin/reviewers/${encodeURIComponent(id)}/status`, { status, note, reason }, confirmation),
+  assignReviewer: (id: string, input: Record<string, unknown>, reason: string, confirmation: string) =>
+    post(`/api/admin/reviewers/${encodeURIComponent(id)}/assign`, { ...input, reason }, confirmation),
+  transferAssignment: (id: string, reviewerId: string, note: string, reason: string, confirmation: string) =>
+    post(`/api/admin/assignments/${encodeURIComponent(id)}/transfer`, { reviewerId, note, reason }, confirmation),
+  withdrawAssignment: (id: string, note: string, reason: string, confirmation: string) =>
+    post(`/api/admin/assignments/${encodeURIComponent(id)}/withdraw`, { note, reason }, confirmation),
+  rejectApplication: (id: string, reason: string, confirmation: string) =>
+    post(`/api/admin/reviewer-applications/${encodeURIComponent(id)}/reject`, { reason }, confirmation),
+  assistConfig: () => call<{ document: PublicContentAssist; resolved: ContentAssistDocument["versions"][number] | null }>("/api/admin/assist-config"),
+  createAssistConfig: (input: Record<string, unknown>, reason: string, confirmation: string) => post("/api/admin/assist-config", { ...input, reason }, confirmation),
+  testAssistConfig: (version: number, reason: string, confirmation: string) => post("/api/admin/assist-config/test", { version, reason }, confirmation),
+  activateAssistConfig: (version: number, reason: string, confirmation: string) => post("/api/admin/assist-config/activate", { version, reason }, confirmation),
+  rollbackAssistConfig: (reason: string, confirmation: string) => post("/api/admin/assist-config/rollback", { reason }, confirmation),
+  assistRuns: (puzzleId: string) => call<AssistRun[]>(`/api/admin/assist-runs?puzzleId=${encodeURIComponent(puzzleId)}`),
+  runAssist: (puzzleId: string, reason: string, confirmation: string, configVersion?: number) =>
+    post(`/api/admin/puzzles/${encodeURIComponent(puzzleId)}/assist`, { ...(configVersion ? { configVersion } : {}), reason }, confirmation),
+  changePassword: (currentPassword: string, newPassword: string, reason: string, confirmation: string) => post("/api/admin/password", { currentPassword, newPassword, reason }, confirmation),
+  revokeSessions: (reason: string, confirmation: string) => post("/api/admin/sessions/revoke", { reason }, confirmation),
+  revokeAccount: (id: string, reason: string, confirmation: string) => post(`/api/admin/accounts/${encodeURIComponent(id)}/revoke`, { reason }, confirmation),
+  bootstrap: (email: string, password: string, displayName: string, setupToken: string) => call<{ token: string; expiresAt: string; admin: AdminIdentity }>("/api/admin/bootstrap", {
+    method: "POST",
+    body: JSON.stringify({ email, password, displayName }),
+    headers: { "X-Admin-Setup-Token": setupToken },
+  }, false),
 };
+
+export type { AdminAccountSummary, HostConfigVersion, PublicHostConfig, AssistRun, ReviewAssignment, ReviewerApplication, ReviewerStatus, ReviewerSummary, ContentAssistDocument, PublicContentAssist };

@@ -1,8 +1,8 @@
 {
-  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "artifact": "E:\\海龟\\release\\0.4.0\\谜汤-0.4.0-portable.exe",
   "degradedAudio": false,
   "speechFailure": false,
-  "startedAt": "2026-12-01T02:04:51.613Z",
+  "startedAt": "2026-12-01T04:10:12.466Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -11,7 +11,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:57692"
+      "details": "http://127.0.0.1:60375"
     },
     {
       "name": "main menu is accessible",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "name": "V0.3.2 menu label",
+      "name": "V0.4.0 menu label",
       "passed": true
     },
     {
@@ -58,6 +58,14 @@
       "name": "audio setting persists to local storage",
       "passed": true,
       "details": 0.75
+    },
+    {
+      "name": "V0.4 atmosphere follows the key-eye stage and defaults on",
+      "passed": true,
+      "details": {
+        "present": true,
+        "checked": true
+      }
     },
     {
       "name": "reduced stimulation suppresses effects and motion",
@@ -104,7 +112,8 @@
         "status": "live",
         "catalogVersion": "2026-11-30T00:00:00.000Z",
         "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e",
-        "puzzleCount": 15
+        "puzzleCount": 15,
+        "host": null
       }
     },
     {
@@ -200,13 +209,13 @@
       "details": {
         "pausedAt": 2,
         "after": 2,
-        "pausedAudioTime": 0.123646,
-        "frozenAudioTime": 0.123646,
+        "pausedAudioTime": 0.133312,
+        "frozenAudioTime": 0.133312,
         "event": {
           "sequence": 6,
           "mediaId": 1,
           "type": "pause",
-          "currentTime": 0.123646,
+          "currentTime": 0.133312,
           "duration": 22.645896,
           "paused": true,
           "ended": false,
@@ -220,13 +229,13 @@
       "passed": true,
       "details": {
         "pausedAt": 2,
-        "pausedAudioTime": 0.123646,
-        "resumedAudioTime": 0.18576,
+        "pausedAudioTime": 0.133312,
+        "resumedAudioTime": 0.301859,
         "event": {
           "sequence": 8,
           "mediaId": 1,
           "type": "playing",
-          "currentTime": 0.18576,
+          "currentTime": 0.301859,
           "duration": 22.645896,
           "paused": false,
           "ended": false,
@@ -278,7 +287,7 @@
           "sequence": 17,
           "mediaId": 2,
           "type": "pause",
-          "currentTime": 0.290822,
+          "currentTime": 0.283102,
           "duration": 22.645896,
           "paused": true,
           "ended": false,
@@ -305,6 +314,14 @@
     {
       "name": "skip enters the reasoning room without another question",
       "passed": true
+    },
+    {
+      "name": "V0.4 atmosphere stage matches the key-eye indicator",
+      "passed": true,
+      "details": {
+        "stageClass": "stage-fog",
+        "statusText": "迷雾单人模式 · 不限时本局 0:06放弃并揭晓线索与记录 0/3"
+      }
     },
     {
       "name": "1440 desktop uses the V2 three-column study room",
@@ -495,14 +512,14 @@
     {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-12-01T02:05:03.246Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":57692,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-ZSPcsy\\\\save\"}\n{\"at\":\"2026-12-01T02:05:31.287Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":49498,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-ZSPcsy\\\\save\"}\n"
+      "details": "{\"at\":\"2026-12-01T04:10:22.736Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":60375,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-oIC3Kg\\\\save\"}\n{\"at\":\"2026-12-01T04:10:45.966Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":58783,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-oIC3Kg\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:57692",
-        "secondOrigin": "http://127.0.0.1:49498"
+        "firstOrigin": "http://127.0.0.1:60375",
+        "secondOrigin": "http://127.0.0.1:58783"
       }
     },
     {
@@ -531,7 +548,7 @@
       "details": [
         "4",
         "1",
-        "0:28",
+        "0:23",
         "否"
       ]
     },
@@ -546,6 +563,28 @@
     {
       "name": "answer replay present",
       "passed": true
+    },
+    {
+      "name": "V0.4 library offers a honkaku/henkaku filter",
+      "passed": true,
+      "details": {
+        "options": [
+          "all",
+          "honkaku",
+          "henkaku"
+        ],
+        "total": 15
+      }
+    },
+    {
+      "name": "V0.4 style filter narrows the library, explains the empty case and restores it",
+      "passed": true,
+      "details": {
+        "henkaku": 0,
+        "honkaku": 15,
+        "all": 15,
+        "emptyState": "没有符合条件的题目，请调整筛选。"
+      }
     },
     {
       "name": "new published puzzle starts at its pinned version",
@@ -585,156 +624,156 @@
   "blockedAudioRequests": 0,
   "apiResponses": [
     {
-      "url": "http://127.0.0.1:57692/api/catalog-status",
+      "url": "http://127.0.0.1:60375/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/puzzles",
+      "url": "http://127.0.0.1:60375/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/health",
+      "url": "http://127.0.0.1:60375/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/puzzles",
+      "url": "http://127.0.0.1:60375/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/catalog-status",
+      "url": "http://127.0.0.1:60375/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games",
+      "url": "http://127.0.0.1:60375/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 400
     },
     {
-      "url": "http://127.0.0.1:57692/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:60375/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/puzzles",
+      "url": "http://127.0.0.1:58783/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/catalog-status",
+      "url": "http://127.0.0.1:58783/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/health",
+      "url": "http://127.0.0.1:58783/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/puzzles",
+      "url": "http://127.0.0.1:58783/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/commands",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/87d42d60-2a8d-42a9-bf10-ec96adcab4a7/reveal",
+      "url": "http://127.0.0.1:58783/api/games/11c6acfe-84b1-44ea-8a7e-ba3d5b98d4d4/reveal",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games",
+      "url": "http://127.0.0.1:58783/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/557e53e7-66e0-470e-9767-1217c77c7c43",
+      "url": "http://127.0.0.1:58783/api/games/6e5d5652-1045-4579-a149-30c665b57e8a",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/557e53e7-66e0-470e-9767-1217c77c7c43/commands",
+      "url": "http://127.0.0.1:58783/api/games/6e5d5652-1045-4579-a149-30c665b57e8a/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/557e53e7-66e0-470e-9767-1217c77c7c43",
+      "url": "http://127.0.0.1:58783/api/games/6e5d5652-1045-4579-a149-30c665b57e8a",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:49498/api/games/557e53e7-66e0-470e-9767-1217c77c7c43",
+      "url": "http://127.0.0.1:58783/api/games/6e5d5652-1045-4579-a149-30c665b57e8a",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:57692"
+      "url": "http://127.0.0.1:60375"
     },
     {
-      "url": "http://127.0.0.1:49498"
+      "url": "http://127.0.0.1:58783"
     }
   ],
   "speechAudio": [
@@ -786,7 +825,7 @@
       "sequence": 5,
       "mediaId": 1,
       "type": "pause-called",
-      "currentTime": 0.123646,
+      "currentTime": 0.133312,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -797,7 +836,7 @@
       "sequence": 6,
       "mediaId": 1,
       "type": "pause",
-      "currentTime": 0.123646,
+      "currentTime": 0.133312,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -808,7 +847,7 @@
       "sequence": 7,
       "mediaId": 1,
       "type": "play-called",
-      "currentTime": 0.123646,
+      "currentTime": 0.133312,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -819,7 +858,7 @@
       "sequence": 8,
       "mediaId": 1,
       "type": "playing",
-      "currentTime": 0.18576,
+      "currentTime": 0.301859,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -830,7 +869,7 @@
       "sequence": 9,
       "mediaId": 1,
       "type": "play-resolved",
-      "currentTime": 0.18576,
+      "currentTime": 0.301859,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -841,7 +880,7 @@
       "sequence": 10,
       "mediaId": 1,
       "type": "pause-called",
-      "currentTime": 1.408298,
+      "currentTime": 1.359585,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -852,7 +891,7 @@
       "sequence": 11,
       "mediaId": 1,
       "type": "pause",
-      "currentTime": 1.408314,
+      "currentTime": 1.3596,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -907,7 +946,7 @@
       "sequence": 16,
       "mediaId": 2,
       "type": "pause-called",
-      "currentTime": 0.290812,
+      "currentTime": 0.283083,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -918,7 +957,7 @@
       "sequence": 17,
       "mediaId": 2,
       "type": "pause",
-      "currentTime": 0.290822,
+      "currentTime": 0.283102,
       "duration": 22.645896,
       "paused": true,
       "ended": false,

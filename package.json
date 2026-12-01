@@ -1,6 +1,6 @@
 {
   "name": "turtle-soup-desktop",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "main": "dist/desktop/main.mjs",
@@ -29,7 +29,10 @@
     "verify:admin": "node scripts/verify-admin-workflow.mjs",
     "verify:desktop": "node scripts/verify-desktop.mjs",
     "verify:nsis": "node scripts/verify-nsis.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "verify:admin:v04": "node scripts/verify-admin-v04.mjs",
+    "verify:dual": "node scripts/verify-dual-account.mjs",
+    "eval:rule": "node scripts/evaluate-rule-host.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

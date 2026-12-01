@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { PublishedPuzzleDocumentError } from "../../../packages/domain/src/index.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { resolve } from "node:path";
 import { loadPuzzleStorageConfig } from "../../../packages/domain/src/index.ts";
-import { PLAYER_AUDIENCE, type EmailMessage, type EmailProvider, type PlayerStore, type PlayerToken, type PlayerUser } from "../../../packages/player-contracts/src/index.ts";
+import { DEFAULT_REVIEWER_DECISIONS_PATH, PLAYER_AUDIENCE, type EmailMessage, type EmailProvider, type PlayerStore, type PlayerToken, type PlayerUser } from "../../../packages/player-contracts/src/index.ts";
+import { REVIEWER_INVITATION_TTL_HOURS, type ReviewerApplication, type ReviewerApplicationDecision } from "../../../packages/reviewer-contracts/src/index.ts";
 import { FilePublishedPuzzleSource, type PublishedPuzzleSource } from "./catalog.ts";
 import { hashPassword, validatePassword, verifyPassword } from "./password.ts";
 import { createDefaultStore, newToken, SESSION_TTL_MS, TOKEN_TTL_MS, tokenHash, UnconfiguredEmailProvider } from "./store.ts";
@@ -18,6 +20,7 @@ const AUDIT_PATHS = new Set([
   "/api/health", "/api/auth/register", "/api/auth/verify", "/api/auth/login", "/api/auth/logout",
   "/api/password/change", "/api/password/reset/request", "/api/password/reset", "/api/me",
   "/api/published-puzzles", "/api/catalog-status", "/api/stats", "/api/notes",
+  "/api/reviewer/application",
 ]);
 
 export interface AuditEvent { traceId: string; operation: string; result: string; }
@@ -30,6 +33,8 @@ export interface PlayerApiOptions {
   store?: PlayerStore;
   emailProvider?: EmailProvider;
   puzzles?: PublishedPuzzleSource;
+  /** Admin-owned receipt file, read-only here, used to show application status. */
+  reviewerDecisionsPath?: string;
   now?: () => number;
   logger?: (event: AuditEvent) => void;
 }
@@ -165,6 +170,8 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
   const logger = options.logger ?? ((event: AuditEvent) => console.log(JSON.stringify(event)));
   const loginLimiter = new RateLimiter(LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, now);
   const resetLimiter = new RateLimiter(RESET_MAX_ATTEMPTS, LOGIN_WINDOW_MS, now);
+  const applicationLimiter = new RateLimiter(6, LOGIN_WINDOW_MS, now);
+  const reviewerDecisionsPath = options.reviewerDecisionsPath ?? resolve(process.cwd(), DEFAULT_REVIEWER_DECISIONS_PATH);
   const requestKey = (request: IncomingMessage): string => createHash("sha256").update(request.socket.remoteAddress ?? "unknown").digest("hex");
   const sessionHash = (token: string): string => createHash("sha256").update(options.sessionSecret).update("\0").update(token).digest("hex");
 
@@ -237,6 +244,18 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
       await store.putToken(token);
       return token;
     });
+  }
+
+  /** Applications are authored here; the invitation/rejection receipt is written by the admin service. */
+  async function reviewerDecisionFor(applicationId: string): Promise<ReviewerApplicationDecision | undefined> {
+    try {
+      const parsed: unknown = JSON.parse(await readFile(reviewerDecisionsPath, "utf8"));
+      if (typeof parsed !== "object" || parsed === null) return undefined;
+      const decisions = (parsed as { decisions?: unknown }).decisions;
+      if (!Array.isArray(decisions)) return undefined;
+      const found = decisions.find((entry) => typeof entry === "object" && entry !== null && (entry as ReviewerApplicationDecision).applicationId === applicationId);
+      return found as ReviewerApplicationDecision | undefined;
+    } catch { return undefined; }
   }
 
   async function dispatch(request: IncomingMessage, traceId: string): Promise<{ status: number; body: unknown; headers?: Record<string, string> }> {
@@ -385,6 +404,59 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
       const note = { userId: player.id, puzzleId: body.puzzleId, content: body.content, updatedAt: new Date(now()).toISOString() };
       await store.runExclusive(() => store.putNote(note));
       return { status: 200, body: { data: note, traceId } };
+    }
+
+    if (path === "/api/reviewer/application" && request.method === "GET") {
+      const { player } = await requirePlayer(request);
+      const application = await store.getReviewerApplication(player.id);
+      const decision = application ? await reviewerDecisionFor(application.id) : undefined;
+      const invitationExpiresAt = decision?.status === "INVITED"
+        ? new Date(Date.parse(decision.at) + REVIEWER_INVITATION_TTL_HOURS * 3_600_000).toISOString()
+        : undefined;
+      return {
+        status: 200,
+        body: {
+          data: {
+            application: application ?? null,
+            decision: decision ?? null,
+            ...(invitationExpiresAt ? { invitationExpiresAt } : {}),
+            note: "邀请码由管理员单独交付；申请本身不会授予任何审查权限。",
+          },
+          traceId,
+        },
+      };
+    }
+
+    if (path === "/api/reviewer/application" && request.method === "POST") {
+      const { player } = await requirePlayer(request);
+      applicationLimiter.reserve(`ip:${requestKey(request)}`);
+      if (!player.emailVerified) throw new HttpError(403, "EMAIL_NOT_VERIFIED", "Verify your email before applying for the reviewer pilot.");
+      const body = await readJson(request);
+      const statement = typeof body.statement === "string" ? body.statement.trim() : "";
+      const length = Array.from(statement).length;
+      if (length < 30 || length > 1000) throw new HttpError(400, "STATEMENT_INVALID", "Statement must contain 30–1000 characters.");
+      const availability = typeof body.availability === "string" ? body.availability.trim().slice(0, 120) : "";
+      if (Array.from(availability).length < 2) throw new HttpError(400, "AVAILABILITY_INVALID", "Availability must contain 2–120 characters.");
+      const existing = await store.getReviewerApplication(player.id);
+      if (existing) {
+        const decision = await reviewerDecisionFor(existing.id);
+        if (decision?.status === "INVITED") throw new HttpError(409, "ALREADY_INVITED", "This account already holds a reviewer invitation.");
+        if (!decision || decision.status !== "REJECTED") throw new HttpError(409, "APPLICATION_PENDING", "An application is already under review.");
+      }
+      const createdAt = new Date(now()).toISOString();
+      const application: ReviewerApplication = {
+        id: `rvapp_${randomUUID().replaceAll("-", "").slice(0, 16)}`,
+        playerId: player.id,
+        email: player.email,
+        displayName: player.displayName ?? player.email.split("@")[0] ?? "玩家",
+        statement,
+        availability,
+        status: "APPLIED",
+        createdAt,
+        updatedAt: createdAt,
+      };
+      await store.runExclusive(() => store.putReviewerApplication(application));
+      return { status: 201, body: { data: { application }, traceId } };
     }
 
     throw new HttpError(404, "NOT_FOUND", "Endpoint not found.");

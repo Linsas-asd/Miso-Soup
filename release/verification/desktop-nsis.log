@@ -1,12 +1,12 @@
 
 
-DevTools listening on ws://127.0.0.1:9338/devtools/browser/9ce53175-4e02-48b8-a336-f203373bc1fb
-{"at":"2026-12-01T02:07:50.600Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":56355,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\profile\\save"}
+DevTools listening on ws://127.0.0.1:9338/devtools/browser/4004a5b9-73c2-4f55-b6cd-1b96a68cdac8
+{"at":"2026-12-01T04:14:01.144Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":61955,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\profile\\save"}
 (electron) 'safeStorage.isEncryptionAvailable' is deprecated and will be removed. Please use 'safeStorage.isAsyncEncryptionAvailable' instead.
-{"at":"2026-12-01T02:07:51.490Z","level":"info","event":"shutting_down"}
+{"at":"2026-12-01T04:14:01.988Z","level":"info","event":"shutting_down"}
 
 
-DevTools listening on ws://127.0.0.1:9338/devtools/browser/1ef1293f-6cec-4cac-ad41-af429a040b99
-{"at":"2026-12-01T02:08:26.725Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":59491,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\profile\\save"}
+DevTools listening on ws://127.0.0.1:9338/devtools/browser/e2f17094-b6c8-4bf8-b5b9-6420f423c667
+{"at":"2026-12-01T04:14:34.696Z","level":"info","event":"local_api_ready","host":"127.0.0.1","port":63201,"saveDirectory":"C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\profile\\save"}
 (electron) 'safeStorage.isEncryptionAvailable' is deprecated and will be removed. Please use 'safeStorage.isAsyncEncryptionAvailable' instead.
-{"at":"2026-12-01T02:08:27.405Z","level":"info","event":"shutting_down"}
+{"at":"2026-12-01T04:14:35.350Z","level":"info","event":"shutting_down"}

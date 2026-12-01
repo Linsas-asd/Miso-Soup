@@ -78,6 +78,11 @@ export class RuleKernel {
       updatedAt: input.now,
       players,
       host: { kind: input.hostKind, ...(input.hostKind === "HUMAN" ? { hostId: input.ownerId } : {}), connected: true },
+      ...(input.hostConfig ? {
+        hostConfigVersion: input.hostConfig.version,
+        hostConfigProvider: input.hostConfig.provider,
+        hostConfigModel: input.hostConfig.model,
+      } : {}),
       ...(input.playMode === "SOLO" ? { currentPlayerId: input.hostPlayerId } : {}),
       turnSeconds: input.turnSeconds ?? 60,
       answers: [],
@@ -399,7 +404,7 @@ export class RuleKernel {
       const policy = puzzle.questionPolicies.find((candidate) => candidate.id === answer.policyId);
       if (policy) {
         if (policy.expectedAnswer !== answer.outcome || !answer.evidenceFactIds.every((id) => policy.evidenceFactIds.includes(id))) throw new DomainError("HOST_DECISION_INVALID", "Host decision conflicts with its cited policy");
-      } else if (answer.evidenceFactIds.length === 0) throw new DomainError("HOST_EVIDENCE_REQUIRED", "A substantive answer requires evidence facts");
+      } else if (answer.evidenceFactIds.length === 0 && answer.outcome !== "IRRELEVANT") throw new DomainError("HOST_EVIDENCE_REQUIRED", "A substantive answer requires evidence facts");
     }
     let outcome = answer.outcome;
     let needsReview = answer.needsReview;
@@ -409,7 +414,7 @@ export class RuleKernel {
     const displayAnswer = outcome === "REPHRASE" && answer.reason === "OPEN_QUESTION" ? "请改成是非问题" : displayAnswers[outcome];
     const policy = puzzle.questionPolicies.find((candidate) => candidate.id === answer.policyId);
     const eyeIds = policy?.eyeIds ?? puzzle.eyes.filter((eye) => eye.factIds.some((id) => answer.evidenceFactIds.includes(id))).map((eye) => eye.id);
-    state.answers.push({ questionId: randomUUID(), playerId, question, outcome, displayAnswer, answeredAt: now, needsReview, formal: outcome !== "REPHRASE", ...(outcome !== "REPHRASE" ? { eyeIds } : {}) });
+    state.answers.push({ questionId: randomUUID(), playerId, question, outcome, displayAnswer, answeredAt: now, needsReview, formal: outcome !== "REPHRASE", ...(outcome !== "REPHRASE" ? { eyeIds } : {}), ...(answer.execution ? { execution: answer.execution } : {}) });
     if (outcome !== "REPHRASE") {
       for (const id of eyeIds) if (!state.hitEyeIds.includes(id)) state.hitEyeIds.push(id);
       const player = state.players.find((candidate) => candidate.playerId === playerId);

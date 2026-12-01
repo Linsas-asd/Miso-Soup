@@ -12,8 +12,9 @@ import { publicState } from "../../../packages/domain/src/game.ts";
 import type { CommandRepository, GameCommand, GameRepository, GameState, PublicGameState } from "../../../packages/domain/src/game.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 import { builtInPuzzles } from "./builtin-puzzles.ts";
-import { CatalogHostStrategy } from "./catalog-host.ts";
+import { HostRouter, type HostConfigSnapshot, type HostConfigSource } from "./host-router.ts";
 import type { PlayableCatalogSource } from "./published-catalog.ts";
+import { resolveHostConfig } from "../../../packages/domain/src/host-config.ts";
 
 const LOCAL_PLAYER_ID = "local_player";
 const MAX_BODY_BYTES = 32 * 1024;
@@ -34,6 +35,9 @@ export interface LocalApiOptions {
   isOriginAllowed?: (origin: string) => boolean;
   puzzles?: readonly PuzzlePackage[];
   catalog?: PlayableCatalogSource;
+  hostConfigSource?: HostConfigSource;
+  /** Test/demo only: use the deterministic substitute intent provider. */
+  useStubProvider?: boolean;
   games?: GameRepository;
   commands?: CommandRepository;
   webRoot?: string;
@@ -143,10 +147,18 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
   const games = options.games ?? new MemoryGameRepository();
   const commands = options.commands ?? new MemoryCommandRepository();
   const webOrigin = options.webOrigin ?? "http://127.0.0.1:5173";
+  let hostConfigSnapshot: HostConfigSnapshot | undefined;
   let kernel = createKernel(puzzles);
 
   function createKernel(candidates: readonly PuzzlePackage[]): RuleKernel {
-    return new RuleKernel(new Map(candidates.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle])), new CatalogHostStrategy(candidates), games, commands, { questionValidator: new PolicyQuestionValidator() });
+    const host = new HostRouter({ games, config: () => hostConfigSnapshot, ...(options.useStubProvider ? { useStubProvider: true } : {}) });
+    return new RuleKernel(new Map(candidates.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle])), host, games, commands, { questionValidator: new PolicyQuestionValidator() });
+  }
+
+  async function refreshHostConfig(): Promise<void> {
+    if (!options.hostConfigSource) return;
+    try { hostConfigSnapshot = await options.hostConfigSource.load(); }
+    catch { hostConfigSnapshot = undefined; }
   }
 
   async function refreshCatalog(): Promise<void> {
@@ -177,7 +189,18 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
       }
 
       await refreshCatalog();
-      if (request.method === "GET" && url.pathname === "/api/catalog-status") return jsonResponse(200, { data: { ...catalogState, puzzleCount: publicPuzzles.length }, traceId });
+      await refreshHostConfig();
+      if (request.method === "GET" && url.pathname === "/api/catalog-status") {
+        const active = hostConfigSnapshot ? resolveHostConfig(hostConfigSnapshot.document) : undefined;
+        return jsonResponse(200, {
+          data: {
+            ...catalogState,
+            puzzleCount: publicPuzzles.length,
+            host: active ? { version: active.version, provider: active.provider, model: active.model, capabilities: active.capabilities, enabled: active.enabled } : null,
+          },
+          traceId,
+        });
+      }
       if (request.method === "GET" && url.pathname === "/api/health") return jsonResponse(200, { data: { status: "ok", mode: options.mode ?? "local-demo", storage: await options.storage?.health() }, traceId });
       if (request.method === "POST" && url.pathname === "/api/storage/maintenance") {
         if (!options.storage) throw new DomainError("STORAGE_UNAVAILABLE", "当前模式不支持存档维护", { status: 404 });
@@ -196,7 +219,11 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
         if (!puzzle) throw new DomainError("PUZZLE_VERSION_UNAVAILABLE", "Pinned puzzle version is unavailable");
         if (typeof body.displayName !== "string" || !body.displayName.trim() || body.displayName.length > 40) throw new DomainError("DISPLAY_NAME_INVALID", "Display name must contain 1–40 characters");
         const gameId = randomUUID();
-        const state = await kernel.createGame({ gameId, ownerId: LOCAL_PLAYER_ID, puzzle, playMode: "SOLO", hostKind: "AI", hostPlayerId: LOCAL_PLAYER_ID, hostDisplayName: body.displayName.trim(), now: new Date().toISOString() });
+        const active = hostConfigSnapshot ? resolveHostConfig(hostConfigSnapshot.document) : undefined;
+        // Pin even a disabled version so the player can explain why the session
+        // fell back to local rules instead of silently losing the configuration.
+        const hostConfig = active ? { version: active.version, provider: active.provider, model: active.model } : undefined;
+        const state = await kernel.createGame({ gameId, ownerId: LOCAL_PLAYER_ID, puzzle, playMode: "SOLO", hostKind: "AI", hostPlayerId: LOCAL_PLAYER_ID, hostDisplayName: body.displayName.trim(), now: new Date().toISOString(), ...(hostConfig ? { hostConfig } : {}) });
         return jsonResponse(201, { data: { state, puzzle: publicPuzzle }, traceId });
       }
       const match = /^\/api\/games\/([a-f0-9-]{36})(?:\/(commands|reveal))?$/.exec(url.pathname);

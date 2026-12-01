@@ -43,23 +43,51 @@ function matchPolicy(puzzle: PuzzlePackage, question: string) {
   return best?.policy;
 }
 
+function bigrams(value: string): string[] {
+  const normalized = normalizeQuestion(value);
+  return Array.from({ length: Math.max(0, normalized.length - 1) }, (_, index) => normalized.slice(index, index + 2));
+}
+
+/**
+ * Terms that belong to this puzzle's own vocabulary. Used to tell a genuinely
+ * off-topic question ("什么午饭好吃") from a domain question phrased in a way
+ * the policy matcher does not recognise yet.
+ */
+function buildDomainTerms(puzzle: PuzzlePackage): Set<string> {
+  const corpus = [
+    ...puzzle.factGraph.nodes.map((node) => node.name),
+    ...puzzle.eyes.map((eye) => eye.clueText),
+    ...puzzle.questionPolicies.map((policy) => `${policy.intent} ${policy.examples[0] ?? ""}`),
+  ].join(" ");
+  return new Set(bigrams(corpus));
+}
+
 export class LocalPolicyHost implements HostStrategy {
   readonly id = "local-policy-v1";
   private readonly graph: FactGraphIndex;
   private readonly puzzle: PuzzlePackage;
   private readonly validator: QuestionValidator;
+  private readonly domainTerms: Set<string>;
 
   constructor(puzzle: PuzzlePackage, validator: QuestionValidator = new PolicyQuestionValidator()) {
     this.puzzle = puzzle;
     this.validator = validator;
     this.graph = new FactGraphIndex(puzzle.factGraph);
+    this.domainTerms = buildDomainTerms(puzzle);
+  }
+
+  private isOffTopic(question: string): boolean {
+    return !bigrams(question).some((pair) => this.domainTerms.has(pair));
   }
 
   async answerQuestion(input: HostQuestionInput): Promise<HostAnswer> {
     const validation = this.validator.validate(input.question);
     if (!validation.ok) return { outcome: "REPHRASE", confidence: 1, evidenceFactIds: [], needsReview: false, reason: validation.code };
     const policy = matchPolicy(input.puzzle, input.question);
-    if (!policy) return { outcome: "REPHRASE", confidence: 0, evidenceFactIds: [], needsReview: true, reason: "NO_POLICY_MATCH" };
+    if (!policy) {
+      if (this.isOffTopic(input.question)) return { outcome: "IRRELEVANT", confidence: 1, evidenceFactIds: [], needsReview: false, reason: "NO_DOMAIN_OVERLAP" };
+      return { outcome: "REPHRASE", confidence: 0, evidenceFactIds: [], needsReview: true, reason: "NO_POLICY_MATCH" };
+    }
     const verification = this.graph.verifyPolicy(policy);
     if (!verification.ok) throw new DomainError("EVIDENCE_INVALID", "Policy references missing evidence", { missing: verification.missing });
     return {

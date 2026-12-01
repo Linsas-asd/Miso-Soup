@@ -3,6 +3,8 @@ export const SCHEMA_VERSION = "2.0.0" as const;
 export type Difficulty = "beginner" | "easy" | "medium" | "hard" | "hell";
 export type Taste = "clear" | "warm" | "red" | "black";
 export type Genre = "daily" | "campus" | "workplace" | "heartwarming" | "suspense" | "folklore" | "scifi";
+/** 本格（honkaku）谜题可完整推导；变格（henkaku）允许超现实设定。 */
+export type PuzzleStyle = "honkaku" | "henkaku";
 export type AgeRating = "ALL" | "12+" | "16+" | "18+";
 export type HorrorLevel = "none" | "low" | "standard";
 export type PuzzleStatus = "IDEA" | "DRAFT" | "AUTO_CHECKING" | "REVISION_REQUIRED" | "HUMAN_REVIEW" | "PLAYTEST" | "APPROVED" | "PUBLISHED" | "DEPRECATED" | "ROLLED_BACK";
@@ -23,6 +25,7 @@ export interface PuzzleMetadata {
   difficulty: Difficulty;
   taste: Taste;
   genres: Genre[];
+  style?: PuzzleStyle;
   ageRating: AgeRating;
   horrorLevel: HorrorLevel;
   estimatedMinutes: number;

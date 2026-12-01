@@ -398,6 +398,12 @@ try {
   }, 5_000, "audio setting written to disk");
   const narrationVolume = await evaluate(() => JSON.parse(window.mitangDesktop.getClientState()["mitang-audio-settings"]).narrationVolume);
   check("audio setting persists to local storage", narrationVolume > 0 && narrationVolume < 1, narrationVolume);
+  const atmosphereToggle = await evaluate(() => {
+    const label = [...document.querySelectorAll(".check-line")].find((item) => item.textContent?.includes("环境音与光影"));
+    const input = label?.querySelector("input");
+    return input ? { present: true, checked: input.checked } : null;
+  });
+  check("V0.4 atmosphere follows the key-eye stage and defaults on", Boolean(atmosphereToggle?.present) && atmosphereToggle.checked === true, atmosphereToggle);
   await click(".check-line", "减少动态效果与刺激音效");
   await waitFor(async () => {
     const raw = await evaluate(() => window.mitangDesktop.getClientState()["mitang-audio-settings"]);
@@ -471,6 +477,12 @@ try {
     check("speech failure reveals the complete surface without blocking entry", failedReading.progress === failedReading.length && failedReading.granularity === "segment", failedReading);
   } else {
     await waitFor(async () => (await readingState())?.granularity === "word", 20_000, "real Windows word timeline");
+    const beforeProgress = await readingState();
+    if (!beforeProgress.speaking || beforeProgress.progress >= beforeProgress.length) {
+      // 设置面板交互可能已经超过开场朗读时长；重听一次以获得可观测的进度窗口。
+      await click(".reading-button", "重听");
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 200));
+    }
     await waitFor(async () => { const state = await readingState(); return state.progress > 0 && state.progress < state.length; }, 15_000, "timeline-driven subtitle progress");
     const openingAudio = await waitForSpeechEvent("playing");
     const activeReading = await readingState();
@@ -520,6 +532,18 @@ try {
   await click(".reading-enter");
   await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), 10_000, "reasoning room");
   check("skip enters the reasoning room without another question", (await formalCount()) === 0);
+  const stageState = await evaluate(() => {
+    const app = document.querySelector(".app");
+    const stageClass = [...app.classList].find((name) => name.startsWith("stage-"));
+    const statusText = document.querySelector(".room-status")?.textContent ?? "";
+    return { stageClass, statusText };
+  });
+  const stageNameByClass = { "stage-fog": "迷雾", "stage-glimmer": "微光", "stage-approach": "逼近", "stage-truth": "真相" };
+  check(
+    "V0.4 atmosphere stage matches the key-eye indicator",
+    Boolean(stageState.stageClass) && stageNameByClass[stageState.stageClass] !== undefined && stageState.statusText.includes(stageNameByClass[stageState.stageClass]),
+    stageState,
+  );
 
   const desktopLayout = await evaluate(() => {
     const grid = document.querySelector(".room-grid");
@@ -691,6 +715,35 @@ try {
     evidence.screenshot = join(outputDirectory, `${reportName}-reveal.png`);
     await click(".reveal-page .ghost", "返回汤库");
     await waitFor(() => evaluate(() => document.querySelector(".puzzle-library") !== null), 10_000, "return to fifteen-puzzle library");
+    const styleFilter = await evaluate(() => {
+      const label = [...document.querySelectorAll(".filter-bar label")].find((item) => item.textContent?.includes("本格"));
+      const select = label?.querySelector("select");
+      if (!select) return null;
+      return { options: [...select.options].map((option) => option.value), total: document.querySelectorAll(".puzzle-card").length };
+    });
+    check("V0.4 library offers a honkaku/henkaku filter", Boolean(styleFilter) && styleFilter.options.join(",") === "all,honkaku,henkaku" && styleFilter.total > 0, styleFilter);
+    const filteredCounts = await evaluate(async () => {
+      const label = [...document.querySelectorAll(".filter-bar label")].find((item) => item.textContent?.includes("本格"));
+      const select = label.querySelector("select");
+      const dispatch = (value) => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); };
+      const settle = () => new Promise((done) => setTimeout(done, 120));
+      dispatch("henkaku");
+      await settle();
+      const henkaku = document.querySelectorAll(".puzzle-card").length;
+      const emptyState = document.querySelector(".empty-library")?.textContent?.trim() ?? "";
+      dispatch("honkaku");
+      await settle();
+      const honkaku = document.querySelectorAll(".puzzle-card").length;
+      dispatch("all");
+      await settle();
+      return { henkaku, honkaku, all: document.querySelectorAll(".puzzle-card").length, emptyState };
+    });
+    // 当前 15 道题库的 taste 只有 clear/warm，因此全部是本格；变格筛选应为空并给出空状态。
+    check(
+      "V0.4 style filter narrows the library, explains the empty case and restores it",
+      filteredCounts.henkaku === 0 && filteredCounts.honkaku === filteredCounts.all && filteredCounts.all === styleFilter.total && filteredCounts.emptyState.includes("没有符合条件的题目"),
+      filteredCounts,
+    );
     await click(".puzzle-card", "凌晨三点的盲文书");
     await click(".start-button");
     await waitFor(() => evaluate(() => document.querySelector(".reading-page") !== null), 15_000, "new puzzle reading page");

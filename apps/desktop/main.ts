@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createLocalApi, type LocalApi } from "../../services/local-api/src/server.ts";
 import { FileCommandRepository, FileGameRepository } from "../../services/local-api/src/persistence.ts";
 import { FilePlayableCatalogSource } from "../../services/local-api/src/published-catalog.ts";
+import { FileHostConfigSource } from "../../services/local-api/src/host-router.ts";
 import { loadPuzzleStorageConfig } from "../../packages/domain/src/storage-config.ts";
 
 let mainWindow: BrowserWindow | null = null;
@@ -215,9 +216,13 @@ async function startDesktop(): Promise<void> {
     PUZZLE_PRIVATE_STORE_PATH: process.env.PUZZLE_PRIVATE_STORE_PATH?.trim() || join(app.getAppPath(), "data", "admin", "private-puzzles.json"),
     PLAYER_STORE_PATH: process.env.PLAYER_STORE_PATH?.trim() || saveDirectory,
   });
+  const hostConfigPath = process.env.HOST_CONFIG_PATH?.trim() || join(app.getAppPath(), "data", "admin", "host-config.json");
+  const hostSecretsPath = process.env.HOST_SECRETS_PATH?.trim() || join(app.getAppPath(), "data", "admin", "host-secrets.json");
   localApi = createLocalApi({
     games, commands, webRoot, mode: "desktop-offline",
     catalog: new FilePlayableCatalogSource(storage.publishedCatalogPath, storage.privateStorePath, storage.playerStorePath),
+    hostConfigSource: new FileHostConfigSource(hostConfigPath, hostSecretsPath),
+    useStubProvider: process.env.HOST_PROVIDER_STUB === "1",
     isOriginAllowed: (origin) => origin === desktopOrigin,
     storage: {
       health: async () => ({ ...await games.health(), ...await commands.health(), ok: (await games.health()).ok && (await commands.health()).ok, hasBackup: (await games.health()).hasBackup || (await commands.health()).hasBackup }),

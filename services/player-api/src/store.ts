@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { EmailMessage, EmailProvider, PlayerNote, PlayerSession, PlayerStore, PlayerToken, PlayerUser, SendThrottle } from "../../../packages/player-contracts/src/index.ts";
+import type { ReviewerApplication } from "../../../packages/reviewer-contracts/src/index.ts";
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const TOKEN_TTL_MS = 30 * 60 * 1000;
@@ -15,9 +16,10 @@ interface Snapshot {
   tokens: PlayerToken[];
   notes: PlayerNote[];
   sendThrottles: SendThrottle[];
+  reviewerApplications: ReviewerApplication[];
 }
 
-const emptySnapshot = (): Snapshot => ({ version: 1, players: [], sessions: [], tokens: [], notes: [], sendThrottles: [] });
+const emptySnapshot = (): Snapshot => ({ version: 1, players: [], sessions: [], tokens: [], notes: [], sendThrottles: [], reviewerApplications: [] });
 
 export class UnconfiguredEmailProvider implements EmailProvider {
   async isConfigured() { return false; }
@@ -52,6 +54,8 @@ export class MemoryPlayerStore implements PlayerStore {
   async countNotesForUser(userId: string) { return this.snapshot.notes.filter((item) => item.userId === userId).length; }
   async getSendThrottle(key: string) { return this.snapshot.sendThrottles.find((item) => item.key === key); }
   async putSendThrottle(throttle: SendThrottle) { this.snapshot.sendThrottles = [...this.snapshot.sendThrottles.filter((item) => item.key !== throttle.key), { ...throttle }]; }
+  async getReviewerApplication(userId: string) { return this.snapshot.reviewerApplications.find((item) => item.playerId === userId); }
+  async putReviewerApplication(application: ReviewerApplication) { this.snapshot.reviewerApplications = [...this.snapshot.reviewerApplications.filter((item) => item.playerId !== application.playerId), structuredClone(application)]; }
   async health() { return { ok: true }; }
 }
 
@@ -71,6 +75,7 @@ export class JsonPlayerStore implements PlayerStore {
   private readonly tokens = new Map<string, PlayerToken>();
   private readonly notes = new Map<string, PlayerNote>();
   private readonly sendThrottles = new Map<string, SendThrottle>();
+  private readonly reviewerApplications = new Map<string, ReviewerApplication>();
   private queue: Promise<unknown> = Promise.resolve();
   private loadPromise?: Promise<void>;
   private loadError = false;
@@ -89,6 +94,7 @@ export class JsonPlayerStore implements PlayerStore {
         for (const token of parsed.tokens) this.tokens.set(token.tokenHash, token);
         for (const note of parsed.notes) this.notes.set(noteKey(note.userId, note.puzzleId), note);
         for (const throttle of parsed.sendThrottles) this.sendThrottles.set(throttle.key, throttle);
+        for (const application of parsed.reviewerApplications ?? []) this.reviewerApplications.set(application.playerId, application);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") this.loadError = true;
       }
@@ -107,7 +113,7 @@ export class JsonPlayerStore implements PlayerStore {
   }
 
   private snapshot(): Snapshot {
-    return { version: 1, players: [...this.players.values()], sessions: [...this.sessions.values()], tokens: [...this.tokens.values()], notes: [...this.notes.values()], sendThrottles: [...this.sendThrottles.values()] };
+    return { version: 1, players: [...this.players.values()], sessions: [...this.sessions.values()], tokens: [...this.tokens.values()], notes: [...this.notes.values()], sendThrottles: [...this.sendThrottles.values()], reviewerApplications: [...this.reviewerApplications.values()] };
   }
 
   private async persist(): Promise<void> {
@@ -137,6 +143,8 @@ export class JsonPlayerStore implements PlayerStore {
   async countNotesForUser(userId: string) { return [...this.notes.values()].filter((note) => note.userId === userId).length; }
   async getSendThrottle(key: string) { return this.sendThrottles.get(key); }
   async putSendThrottle(throttle: SendThrottle) { this.sendThrottles.set(throttle.key, { ...throttle }); await this.persist(); }
+  async getReviewerApplication(userId: string) { return this.reviewerApplications.get(userId); }
+  async putReviewerApplication(application: ReviewerApplication) { this.reviewerApplications.set(application.playerId, structuredClone(application)); await this.persist(); }
   async health() {
     await this.load();
     try {

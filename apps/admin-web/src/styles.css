@@ -150,3 +150,19 @@ legend { padding: 0 6px; }
   .boundary-banner { padding: 10px 18px; line-height: 1.6; }
   .code-input { min-height: 280px; }
 }
+
+/* V0.4 · 主持配置与会话管理 */
+.host-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 22px; align-items: start; }
+.host-summary { display: grid; gap: 8px; margin: 0 0 14px; }
+.host-summary div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.host-summary dt { color: #8d97a6; font-size: 12px; }
+.host-summary dd { margin: 0; font-size: 13px; text-align: right; word-break: break-all; }
+.host-versions { display: grid; gap: 10px; }
+.host-versions article { display: flex; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; background: rgba(255, 255, 255, .02); }
+.host-versions article.active { border-color: rgba(214, 196, 152, .45); background: rgba(214, 196, 152, .06); }
+.host-versions strong { display: block; font-size: 13px; }
+.host-versions span { display: block; font-size: 12px; color: #9fb6c9; margin-top: 3px; }
+.host-versions small { display: block; font-size: 11px; color: #8d97a6; margin-top: 4px; }
+.host-test { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); font-size: 12px; color: #b9c4d2; overflow-x: auto; white-space: pre-wrap; }
+.bootstrap-form { margin-top: 18px; }
+.bootstrap-toggle { margin-top: 10px; }

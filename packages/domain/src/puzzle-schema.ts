@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, type AgeRating, type Difficulty, type FactGraph, type FactType, type Genre, type HorrorLevel, type PublicPuzzle, type PuzzlePackage, type PuzzleNarrative, type PuzzleStatus, type Taste, type ValidationIssue, type ValidationResult } from "./types.ts";
+import { SCHEMA_VERSION, type AgeRating, type Difficulty, type FactGraph, type FactType, type Genre, type HorrorLevel, type PublicPuzzle, type PuzzlePackage, type PuzzleNarrative, type PuzzleStatus, type PuzzleStyle, type Taste, type ValidationIssue, type ValidationResult } from "./types.ts";
 import { isIsoDate, isNonEmptyString, isRecord, isStringArray, oneOf } from "./errors.ts";
 
 const difficulties: readonly Difficulty[] = ["beginner", "easy", "medium", "hard", "hell"];
@@ -6,6 +6,7 @@ const tastes: readonly Taste[] = ["clear", "warm", "red", "black"];
 const genres: readonly Genre[] = ["daily", "campus", "workplace", "heartwarming", "suspense", "folklore", "scifi"];
 const ages: readonly AgeRating[] = ["ALL", "12+", "16+", "18+"];
 const horrorLevels: readonly HorrorLevel[] = ["none", "low", "standard"];
+const puzzleStyles: readonly PuzzleStyle[] = ["honkaku", "henkaku"];
 const factTypes: readonly FactType[] = ["PERSON", "PLACE", "OBJECT", "EVENT", "CONCEPT"];
 const statuses: readonly PuzzleStatus[] = ["IDEA", "DRAFT", "AUTO_CHECKING", "REVISION_REQUIRED", "HUMAN_REVIEW", "PLAYTEST", "APPROVED", "PUBLISHED", "DEPRECATED", "ROLLED_BACK"];
 const outcomes = ["YES", "NO", "UNDETERMINED", "IRRELEVANT"] as const;
@@ -128,6 +129,7 @@ export function validatePuzzle(input: unknown, options: PuzzleValidationOptions 
     if (!oneOf(metadata.difficulty, difficulties)) fail("metadata.difficulty", "ENUM", "Unknown difficulty");
     if (!oneOf(metadata.taste, tastes)) fail("metadata.taste", "ENUM", "Unknown taste");
     if (!Array.isArray(metadata.genres) || metadata.genres.length === 0 || !metadata.genres.every((genre) => oneOf(genre, genres))) fail("metadata.genres", "ENUM", "At least one valid genre is required");
+    if (metadata.style !== undefined && !oneOf(metadata.style, puzzleStyles)) fail("metadata.style", "ENUM", "Unknown puzzle style");
     if (!oneOf(metadata.ageRating, ages)) fail("metadata.ageRating", "ENUM", "Unknown age rating");
     if (!oneOf(metadata.horrorLevel, horrorLevels)) fail("metadata.horrorLevel", "ENUM", "Unknown horror level");
     if (!Number.isInteger(metadata.estimatedMinutes) || (metadata.estimatedMinutes as number) < 5 || (metadata.estimatedMinutes as number) > 60) fail("metadata.estimatedMinutes", "RANGE", "Estimated duration must be 5–60 minutes");
@@ -245,6 +247,11 @@ export function validatePuzzle(input: unknown, options: PuzzleValidationOptions 
 
   if (input.status === "PUBLISHED" && options.profile !== "publish") fail("status", "PUBLISH_VALIDATION", "Published packages must use publish validation profile");
   return issues.length === 0 ? { ok: true, value: input as unknown as PuzzlePackage, issues } : { ok: false, issues };
+}
+
+/** 未显式标注时按口味推导：清汤/暖汤偏本格，红汤/黑汤偏变格。 */
+export function puzzleStyle(puzzle: Pick<PuzzlePackage, "metadata">): PuzzleStyle {
+  return puzzle.metadata.style ?? (puzzle.metadata.taste === "red" || puzzle.metadata.taste === "black" ? "henkaku" : "honkaku");
 }
 
 export function publicPuzzle(puzzle: PuzzlePackage, publishedAt = puzzle.updatedAt): PublicPuzzle {

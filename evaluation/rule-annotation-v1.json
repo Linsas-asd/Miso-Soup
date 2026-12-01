@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "name": "rule-annotation-v1",
+  "createdAt": "2026-12-01T00:00:00.000Z",
+  "description": "V0.4 独立标注集。题库自带的 questionPolicies.examples 视为调参样本；本文件全部为另行改写的复验问法，用于比较本地规则与模型辅助路径。",
+  "tuningCorpus": "packages/domain/src/sample-puzzle.ts#questionPolicies.examples",
+  "puzzles": [
+    {
+      "puzzleId": "puz_locked_recorder",
+      "puzzleVersion": 1,
+      "split": "test",
+      "questions": [
+        { "id": "syn-01", "category": "synonym", "question": "林舟这个人跟案子有关吗", "expected": "YES", "note": "q_lin_is_person 的同义改写" },
+        { "id": "syn-02", "category": "synonym", "question": "外面是不是正在下雨", "expected": "YES", "note": "q_rain_outside 的口语改写" },
+        { "id": "syn-03", "category": "synonym", "question": "包裹已经到手了对吧", "expected": "YES", "note": "q_package_received 的同义改写" },
+        { "id": "syn-04", "category": "synonym", "question": "老板有没有被勒索过", "expected": "YES", "note": "q_boss_blackmailed 的被动语态改写" },
+        { "id": "syn-05", "category": "synonym", "question": "林舟还活着吗", "expected": "YES", "note": "q_lin_is_alive 的同义改写" },
+        { "id": "syn-06", "category": "synonym", "question": "录音笔是林舟自己买的吗", "expected": "YES", "note": "q_recorder_bought 的强调改写" },
+        { "id": "neg-01", "category": "negation", "question": "林舟其实并不是女人吧", "expected": "YES", "note": "q_lin_not_woman 的否定式改写" },
+        { "id": "neg-02", "category": "negation", "question": "房门并非由外面上锁，对吗", "expected": "NO", "note": "q_door_locked 的否定前置" },
+        { "id": "neg-03", "category": "negation", "question": "老板没有从里面锁门，对吗", "expected": "NO", "note": "q_door_locked_inside 的否定式" },
+        { "id": "amb-01", "category": "ambiguous", "question": "林舟和公司是什么关系", "expected": "REPHRASE", "note": "同一组事实同时支持“在这里工作”和“是老板”" },
+        { "id": "amb-02", "category": "ambiguous", "question": "雨伞和录音笔有关吗", "expected": "REPHRASE", "note": "同一组事实对应两个不同答案的策略" },
+        { "id": "amb-03", "category": "ambiguous", "question": "林舟是哪的人", "expected": "REPHRASE", "note": "开放问题，需改写为是非问" },
+        { "id": "cmp-01", "category": "compound", "question": "外面在下雨，而且林舟报警了吗", "expected": "REPHRASE", "note": "复合问句" },
+        { "id": "cmp-02", "category": "compound", "question": "包裹到了吗？是老板寄来的吗？", "expected": "REPHRASE", "note": "两个问号" },
+        { "id": "cmp-03", "category": "compound", "question": "林舟是保安并且他锁了门吗", "expected": "REPHRASE", "note": "并列连接词" },
+        { "id": "irr-01", "category": "irrelevant", "question": "今天午饭吃什么", "expected": "IRRELEVANT", "note": "与题目词汇零重叠" },
+        { "id": "irr-02", "category": "irrelevant", "question": "哪支球队会赢", "expected": "IRRELEVANT", "note": "完全无关" },
+        { "id": "irr-03", "category": "irrelevant", "question": "推荐一部电影", "expected": "IRRELEVANT", "note": "完全无关" },
+        { "id": "irr-04", "category": "irrelevant", "question": "奖金是多少", "expected": "IRRELEVANT", "note": "题目内已有 IRRELEVANT 策略" },
+        { "id": "nrm-01", "category": "normal", "question": "林舟是本案涉及的人物吗", "expected": "YES", "note": "标准问法基线" },
+        { "id": "nrm-02", "category": "normal", "question": "门从外面锁上了吗", "expected": "NO", "note": "标准问法基线" },
+        { "id": "nrm-03", "category": "normal", "question": "包裹收到了吗", "expected": "YES", "note": "标准问法基线" },
+        { "id": "nrm-04", "category": "normal", "question": "老板戴眼镜吗", "expected": "UNDETERMINED", "note": "无法判断类基线" }
+      ],
+      "finalAnswers": [
+        {
+          "id": "fa-01",
+          "category": "final-answer-causality",
+          "answer": "林舟是公司的夜班保安。老板长期威胁他，用财务材料要挟他参与掩盖账目。争执时老板从内侧反锁了办公室门。林舟把录音设备藏在伞柄录音，随后锁门保存证据并报警。",
+          "expectedPass": true,
+          "note": "覆盖全部四个必需汤眼"
+        },
+        {
+          "id": "fa-02",
+          "category": "final-answer-causality",
+          "answer": "林舟是夜班保安，他把录音设备藏在伞柄录音。",
+          "expectedPass": false,
+          "note": "只覆盖身份与录音，缺少动机与事件因果"
+        },
+        {
+          "id": "fa-03",
+          "category": "final-answer-causality",
+          "answer": "林舟报警了，因为办公室发生了争执。",
+          "expectedPass": false,
+          "note": "只复述汤面表层，没有解释因果"
+        }
+      ]
+    }
+  ]
+}

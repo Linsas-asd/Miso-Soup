@@ -12,9 +12,22 @@ export interface AdminConfig {
   port: number;
   sessionSecret: string;
   admin?: { id: string; email: string; passwordHash: string };
+  /** When present, exactly one first-run administrator can be created with this token. */
+  setupToken?: string;
   actionConfirmation?: string;
   webOrigins: readonly string[];
+  /** Origins allowed to call the reviewer endpoints; kept separate from the admin console. */
+  reviewerWebOrigins: readonly string[];
   dataDir: string;
+  adminAccountsFile: string;
+  hostConfigPath: string;
+  hostSecretsPath: string;
+  assistConfigPath: string;
+  assistSecretsPath: string;
+  reviewerAccountsFile: string;
+  reviewerAssignmentsFile: string;
+  reviewerDecisionsFile: string;
+  assistRunsFile: string;
   playerUsersFile: string;
   publishedCatalogPath: string;
   privateStorePath: string;
@@ -31,6 +44,7 @@ export interface AdminSession {
   tokenHash: string;
   admin: AdminIdentity;
   audience: typeof ADMIN_AUDIENCE;
+  epoch: number;
   expiresAt: string;
   createdAt: string;
 }
@@ -48,13 +62,43 @@ export type AdminAuditAction =
   | "ROLLBACK_PUZZLE"
   | "CREATE_IDEA"
   | "APPROVE_IDEA"
-  | "REJECT_IDEA";
+  | "REJECT_IDEA"
+  | "ADMIN_BOOTSTRAP"
+  | "ADMIN_PASSWORD_CHANGE"
+  | "ADMIN_REVOKE_SESSIONS"
+  | "HOST_CONFIG_CREATE"
+  | "HOST_CONFIG_TEST"
+  | "HOST_CONFIG_ACTIVATE"
+  | "HOST_CONFIG_ROLLBACK"
+  | "REVIEWER_INVITE"
+  | "REVIEWER_APPLICATION_REJECT"
+  | "REVIEWER_ACTIVATE"
+  | "REVIEWER_AUTHORIZE"
+  | "REVIEWER_PAUSE"
+  | "REVIEWER_REVOKE"
+  | "REVIEWER_ASSIGN"
+  | "REVIEWER_TRANSFER"
+  | "REVIEWER_WITHDRAW"
+  | "REVIEWER_DECISION"
+  | "ASSIST_CONFIG_CREATE"
+  | "ASSIST_CONFIG_TEST"
+  | "ASSIST_CONFIG_ACTIVATE"
+  | "ASSIST_CONFIG_ROLLBACK"
+  | "ASSIST_RUN";
 
 export interface AdminAuditEntry {
   id: string;
   actor: AdminIdentity;
   at: string;
-  object: { type: "puzzle"; id: string; version: number } | { type: "idea"; id: string; version: 1 };
+  object:
+    | { type: "puzzle"; id: string; version: number }
+    | { type: "idea"; id: string; version: 1 }
+    | { type: "admin"; id: string; version: 1 }
+    | { type: "host-config"; id: string; version: number }
+    | { type: "reviewer"; id: string; version: 1 }
+    | { type: "assignment"; id: string; version: number }
+    | { type: "assist-config"; id: string; version: number }
+    | { type: "assist-run"; id: string; version: number };
   action: AdminAuditAction;
   reason: string;
   traceId: string;

@@ -4,18 +4,23 @@ import type { PlaytestTranscriptItem, ReviewScores, TopicIdea } from "../../../p
 import type { JudgeOutcome, PuzzlePackage, PuzzleStatus, ValidationIssue } from "../../../packages/domain/src/types.ts";
 import type { AdminAuditAction, AdminAuditEntry, AdminIdentity, AdminUser } from "../../../packages/admin-contracts/src/index.ts";
 import { PuzzleEditor } from "./PuzzleEditor.tsx";
-import { adminApi, ApiError, clearToken, storeToken, storedToken, type StoredKnowledgeRecord } from "./api.ts";
+import { ReviewersPanel } from "./ReviewersPanel.tsx";
+import { AssistPanel } from "./AssistPanel.tsx";
+import { describeError, formatTime, statusNames } from "./format.ts";
+import { adminApi, ApiError, clearToken, storeToken, storedToken, type AdminAccountSummary, type HostConfigVersion, type PublicHostConfig, type StoredKnowledgeRecord } from "./api.ts";
 
-type Tab = "ideas" | "workbench" | "audit" | "users";
+type Tab = "ideas" | "workbench" | "reviewers" | "assist" | "host" | "audit" | "users" | "security";
 type Action = "auto-check" | "human-review" | "playtest" | "approve" | "publish" | "deprecate" | "rollback";
 
-const statusNames: Record<PuzzleStatus, string> = {
-  IDEA: "题材简投", DRAFT: "草稿", AUTO_CHECKING: "自动检查", REVISION_REQUIRED: "待修订", HUMAN_REVIEW: "人工审核",
-  PLAYTEST: "真实规则试玩", APPROVED: "已批准", PUBLISHED: "已发布", DEPRECATED: "已下架", ROLLED_BACK: "已回滚",
-};
 const auditNames: Record<AdminAuditAction, string> = {
   CREATE_DRAFT: "创建草稿", SAVE_DRAFT: "保存新版本", SUBMIT_PUZZLE: "提交审核", AUTO_CHECK_PUZZLE: "自动检查", HUMAN_REVIEW_PUZZLE: "人工审核", PLAYTEST_PUZZLE: "真实规则试玩",
   APPROVE_PUZZLE: "批准题目", PUBLISH_PUZZLE: "发布题目", DEPRECATE_PUZZLE: "下架题目", ROLLBACK_PUZZLE: "回滚版本", CREATE_IDEA: "创建简投", APPROVE_IDEA: "批准简投", REJECT_IDEA: "拒绝简投",
+  ADMIN_BOOTSTRAP: "首个管理员开通", ADMIN_PASSWORD_CHANGE: "修改管理员密码", ADMIN_REVOKE_SESSIONS: "撤销管理员会话",
+  HOST_CONFIG_CREATE: "新增主持配置", HOST_CONFIG_TEST: "测试主持连接", HOST_CONFIG_ACTIVATE: "启用主持配置", HOST_CONFIG_ROLLBACK: "回滚主持配置",
+  REVIEWER_INVITE: "邀请审查员", REVIEWER_APPLICATION_REJECT: "拒绝审查申请", REVIEWER_ACTIVATE: "审查员激活账号", REVIEWER_AUTHORIZE: "授权审查员",
+  REVIEWER_PAUSE: "暂停审查员", REVIEWER_REVOKE: "撤销审查员", REVIEWER_ASSIGN: "审查分稿", REVIEWER_TRANSFER: "审查转派", REVIEWER_WITHDRAW: "撤回分稿",
+  REVIEWER_DECISION: "审查结论", ASSIST_CONFIG_CREATE: "新增辅审配置", ASSIST_CONFIG_TEST: "测试辅审连接", ASSIST_CONFIG_ACTIVATE: "启用辅审配置",
+  ASSIST_CONFIG_ROLLBACK: "回滚辅审配置", ASSIST_RUN: "生成辅审建议",
 };
 const actionNames: Record<Action, string> = { "auto-check": "运行自动校验", "human-review": "提交人工审核", playtest: "运行真实规则试玩", approve: "批准题目", publish: "发布题目", deprecate: "下架题目", rollback: "回滚版本" };
 const answerNames: Record<JudgeOutcome, string> = { YES: "是", NO: "否", UNDETERMINED: "未知", IRRELEVANT: "无关", REPHRASE: "需改写" };
@@ -24,20 +29,6 @@ const emptyScores: ReviewScores = { logic: 0, deducibility: 0, twist: 0, answerS
 const scoreNames: Record<keyof ReviewScores, string> = { logic: "逻辑自洽", deducibility: "可推理性", twist: "反转质量", answerStability: "回答稳定性", narrative: "叙事语言", compliance: "合规分级", replayability: "可复玩性" };
 const starter = JSON.stringify({ ...samplePuzzle, id: "puz_new_draft", title: "新建海龟汤", status: "DRAFT" }, null, 2);
 
-function formatTime(value: string): string {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("zh-CN", { hour12: false }) : value;
-}
-function describeError(error: unknown): string {
-  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : "操作失败，请稍后重试";
-  const issues = error.details?.issues;
-  const details = Array.isArray(issues) ? issues.slice(0, 4).map((issue) => {
-    if (typeof issue !== "object" || issue === null) return "";
-    const value = issue as { path?: unknown; message?: unknown };
-    return `${String(value.path ?? "")}: ${String(value.message ?? "")}`;
-  }).filter(Boolean).join("；") : "";
-  return `${error.message}${details ? `（${details}）` : ""}${error.traceId ? ` · trace ${error.traceId}` : ""}`;
-}
 function reviewTotal(scores: ReviewScores): number { return Object.values(scores).reduce((total, value) => total + value, 0); }
 function availableActions(status: PuzzleStatus): Action[] {
   const transitions: Record<PuzzleStatus, Action[]> = {
@@ -85,6 +76,19 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [hostConfig, setHostConfig] = useState<PublicHostConfig | null>(null);
+  const [hostResolved, setHostResolved] = useState<HostConfigVersion | null>(null);
+  const [accounts, setAccounts] = useState<AdminAccountSummary[]>([]);
+  const [sessionEpoch, setSessionEpoch] = useState(0);
+  const [role, setRole] = useState<"owner" | "operator">("operator");
+  const [hostDraft, setHostDraft] = useState({ label: "备用主持配置", provider: "local-policy", model: "local-policy-v1", baseUrl: "", timeoutMs: 5000, narration: true, question: true, apiKey: "", note: "" });
+  const [security, setSecurity] = useState({ currentPassword: "", newPassword: "" });
+  const [securityReason, setSecurityReason] = useState("管理员安全操作");
+  const [securityConfirmation, setSecurityConfirmation] = useState("");
+  const [hostReason, setHostReason] = useState("切换主持配置");
+  const [hostConfirmation, setHostConfirmation] = useState("");
+  const [testResult, setTestResult] = useState<Record<string, unknown> | null>(null);
+  const [bootstrapForm, setBootstrapForm] = useState({ open: false, email: "", password: "", displayName: "", token: "" });
 
   useEffect(() => {
     const expired = () => { setToken(null); setAdmin(null); setError("管理会话已失效，请重新登录。"); };
@@ -107,9 +111,13 @@ export function App() {
     Promise.all([
       adminApi.me(), adminApi.puzzles(), adminApi.ideas(), adminApi.audit(),
       adminApi.users().catch((reason: unknown) => { if (active) setUsersError(`玩家目录加载失败：${describeError(reason)}`); return [] as AdminUser[]; }),
-    ]).then(([identity, puzzleList, ideaList, auditList, userList]) => {
+      adminApi.hostConfig().catch(() => null),
+      adminApi.accounts().catch(() => [] as AdminAccountSummary[]),
+    ]).then(([identity, puzzleList, ideaList, auditList, userList, host, accountList]) => {
       if (!active) return;
       setAdmin(identity.admin); setPuzzles(puzzleList); setIdeas(ideaList); setAudit(auditList); setUsers(userList);
+      setRole(identity.role); setSessionEpoch(identity.epoch); setAccounts(accountList);
+      if (host) { setHostConfig(host.document); setHostResolved(host.resolved); }
       if (!selectedId && puzzleList[0]) void openPuzzle(puzzleList[0].id);
     }).catch((reason: unknown) => { if (active) setError(describeError(reason)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -129,6 +137,14 @@ export function App() {
     event.preventDefault(); setBusy(true); setError(""); setNotice("");
     try { const value = await adminApi.login(email.trim(), password); storeToken(value.token); setToken(value.token); setPassword(""); setNotice(`欢迎，${value.admin.email}`); }
     catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function runBootstrap(event: FormEvent): Promise<void> {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const value = await adminApi.bootstrap(bootstrapForm.email.trim(), bootstrapForm.password, bootstrapForm.displayName.trim(), bootstrapForm.token);
+      storeToken(value.token); setToken(value.token); setPassword(""); setNotice("首个管理员已开通。请立即记录登录方式并撤销开通令牌。");
+      setBootstrapForm({ open: false, email: "", password: "", displayName: "", token: "" });
+    } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
   }
   async function logout(): Promise<void> {
     setBusy(true); setError("");
@@ -196,10 +212,66 @@ export function App() {
     } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
   }
 
+  async function refreshHost(): Promise<void> {
+    const host = await adminApi.hostConfig();
+    setHostConfig(host.document); setHostResolved(host.resolved);
+  }
+  async function createHostVersion(event: FormEvent): Promise<void> {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      await adminApi.createHostConfig({
+        label: hostDraft.label, provider: hostDraft.provider, model: hostDraft.model,
+        ...(hostDraft.baseUrl.trim() ? { baseUrl: hostDraft.baseUrl.trim() } : {}),
+        capabilities: [...(hostDraft.narration ? ["narration"] : []), ...(hostDraft.question ? ["question"] : [])],
+        timeoutMs: hostDraft.timeoutMs, enabled: true, note: hostDraft.note,
+        ...(hostDraft.apiKey.trim() ? { apiKey: hostDraft.apiKey.trim() } : {}),
+      }, hostReason, hostConfirmation);
+      setNotice("已保存新的主持配置版本；启用后新局生效，旧局保持原版本。");
+      setHostDraft({ ...hostDraft, apiKey: "", note: "" }); setHostConfirmation(""); await refreshHost();
+    } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function testHost(version: number): Promise<void> {
+    setBusy(true); setError(""); setNotice("");
+    try { setTestResult(await adminApi.testHostConfig(version, hostReason, hostConfirmation) as Record<string, unknown>); setNotice("连接测试已记录到审计日志。"); }
+    catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function activateHost(version: number, rollback = false): Promise<void> {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await (rollback ? adminApi.rollbackHostConfig(hostReason, hostConfirmation) : adminApi.activateHostConfig(version, hostReason, hostConfirmation)) as { activeVersion: number };
+      setNotice(`主持配置已切换到 v${result.activeVersion}；新局绑定该版本，进行中的旧局继续使用原版本。`);
+      setHostConfirmation(""); await refreshHost();
+    } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function changePassword(event: FormEvent): Promise<void> {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await adminApi.changePassword(security.currentPassword, security.newPassword, securityReason, securityConfirmation) as { token: string };
+      if (result.token) storeToken(result.token);
+      setNotice("密码已更新，其他会话已全部撤销。"); setSecurity({ currentPassword: "", newPassword: "" }); setSecurityConfirmation("");
+    } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function revokeSessions(): Promise<void> {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await adminApi.revokeSessions(securityReason, securityConfirmation);
+      clearToken(); setToken(null); setAdmin(null);
+      setNotice("全部管理会话已撤销，请重新登录。");
+    } catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+  async function revokeAccount(id: string): Promise<void> {
+    setBusy(true); setError(""); setNotice("");
+    try { await adminApi.revokeAccount(id, securityReason, securityConfirmation); setNotice("该管理员的会话已撤销。"); setAccounts(await adminApi.accounts()); }
+    catch (reason) { setError(describeError(reason)); } finally { setBusy(false); }
+  }
+
   if (!token || !admin) return <main className="login-shell"><section className="login-card">
     <div className="eyebrow">RESTRICTED OPERATIONS</div><h1>谜汤 · 策划者工作台</h1><p className="security-callout">仅供授权管理员通过独立管理网或 VPN 访问。管理令牌不会写入玩家桌面存档。</p>
     <form onSubmit={login} className="stack"><label>管理员邮箱<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>管理员密码<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>{error && <div className="message error" role="alert">{error}</div>}{notice && <div className="message success" role="status">{notice}</div>}<button className="primary" disabled={busy}>{busy ? "正在验证…" : "进入管理网"}</button></form>
-    <p className="fine-print">管理员仅由部署环境创建，无注册或提权入口。会话令牌仅暂存于本页 sessionStorage。</p>
+    {bootstrapForm.open ? <form className="stack bootstrap-form" onSubmit={runBootstrap}><h2>开通首个管理员</h2><p className="fine-print">仅在尚未创建任何管理员时可用，需要部署方配置的一次性开通令牌。开通后请立即移除该令牌。</p><label>管理员邮箱<input type="email" required value={bootstrapForm.email} onChange={(event) => setBootstrapForm({ ...bootstrapForm, email: event.target.value })} /></label><label>显示名称<input value={bootstrapForm.displayName} onChange={(event) => setBootstrapForm({ ...bootstrapForm, displayName: event.target.value })} /></label><label>管理员密码（至少 12 位）<input type="password" required minLength={12} value={bootstrapForm.password} onChange={(event) => setBootstrapForm({ ...bootstrapForm, password: event.target.value })} /></label><label>一次性开通令牌<input type="password" required value={bootstrapForm.token} onChange={(event) => setBootstrapForm({ ...bootstrapForm, token: event.target.value })} /></label><div className="inline-actions"><button type="button" className="quiet" onClick={() => setBootstrapForm({ ...bootstrapForm, open: false })}>返回登录</button><button className="primary" disabled={busy}>{busy ? "正在开通…" : "开通并登录"}</button></div></form> : <>
+      <p className="fine-print">管理员仅由部署环境或一次性开通令牌创建，无公开注册或提权入口。会话令牌仅暂存于本页 sessionStorage。</p>
+      <button type="button" className="quiet small bootstrap-toggle" onClick={() => { setBootstrapForm({ ...bootstrapForm, open: true }); setError(""); }}>首次部署？开通首个管理员</button>
+    </>}
   </section></main>;
 
   const editable = editor && ["DRAFT", "REVISION_REQUIRED", "DEPRECATED", "ROLLED_BACK"].includes(editor.status);
@@ -208,7 +280,7 @@ export function App() {
   return <div className="admin-shell">
     <header className="topbar"><div><span className="eyebrow">ADMIN / VPN ONLY</span><h1>谜汤独立管理网 · 策划者工作台</h1></div><div className="account"><span>{admin.email}</span><button className="quiet" onClick={() => void logout()} disabled={busy}>退出会话</button></div></header>
     <div className="boundary-banner">独立管理边界：完整汤底、Fact Graph、版权证明和审核证据仅在本应用显示；玩家端只接收已发布安全投影。</div>
-    <nav className="tabs" aria-label="管理栏目">{([["workbench", "题库工作台"], ["ideas", "题材简投"], ["audit", "审计日志"], ["users", "玩家目录（只读）"]] as [Tab, string][]).map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} onClick={() => setTab(value)}>{label}</button>)}</nav>
+    <nav className="tabs" aria-label="管理栏目">{([["workbench", "题库工作台"], ["ideas", "题材简投"], ["reviewers", "受邀审查员"], ["assist", "征集与审查辅助"], ["host", "主持配置"], ["audit", "审计日志"], ["users", "玩家目录（只读）"], ["security", "账号与会话"]] as [Tab, string][]).map(([value, label]) => <button key={value} className={tab === value ? "active" : ""} onClick={() => setTab(value)}>{label}</button>)}</nav>
     <main className="content">{error && <div className="message error" role="alert">{error}</div>}{notice && <div className="message success" role="status">{notice}</div>}{loading && <div className="loading">正在同步知识库…</div>}
 
       {tab === "ideas" && <>
@@ -240,6 +312,60 @@ export function App() {
           </> : <div className="empty">请选择一道汤稿。</div>}
         </div></div>
         <section className="panel"><div className="section-heading"><div><h2>JSON 创建完整草稿</h2><p>用于迁移已有题库；创建后可继续使用结构化分步表单。</p></div><button className="quiet small" onClick={() => setDraftJson(starter)}>恢复模板</button></div><form onSubmit={createDraft} className="stack"><label>题库 JSON<textarea className="code-input" spellCheck={false} value={draftJson} onChange={(event) => setDraftJson(event.target.value)} required /></label><div className="form-grid"><label>操作原因<input value={createReason} onChange={(event) => setCreateReason(event.target.value)} required /></label><label>操作确认码<input type="password" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required /></label></div><button className="primary" disabled={busy}>创建草稿</button></form></section>
+      </>}
+
+      {tab === "reviewers" && <ReviewersPanel puzzles={puzzles} onChanged={async () => { setPuzzles(await adminApi.puzzles()); setAudit(await adminApi.audit()); }} />}
+
+      {tab === "assist" && <AssistPanel puzzles={puzzles} selectedId={selectedId} />}
+
+      {tab === "host" && <>
+        <section className="section-heading"><div><h2>主持配置</h2><p>版本化保存供应商、模型与朗读/问答能力。新局绑定当前版本，进行中的旧局保持原版本。</p></div><span className="count">{hostConfig?.versions.length ?? 0} 个版本</span></section>
+        <div className="host-layout">
+          <section className="panel" data-testid="host-active">
+            <h3>当前启用</h3>
+            {hostResolved ? <dl className="host-summary">
+              <div><dt>版本</dt><dd>v{hostResolved.version} · {hostResolved.label}</dd></div>
+              <div><dt>供应商</dt><dd>{hostResolved.provider}</dd></div>
+              <div><dt>模型</dt><dd>{hostResolved.model}</dd></div>
+              <div><dt>能力</dt><dd>{hostResolved.capabilities.join(" / ") || "未配置"}</dd></div>
+              <div><dt>服务端密钥</dt><dd>{hostConfig?.versions.find((entry) => entry.version === hostResolved.version)?.hasSecret ? `已保存 ${hostConfig.versions.find((entry) => entry.version === hostResolved.version)?.secretHint ?? ""}` : "未配置"}</dd></div>
+            </dl> : <p className="fine-print">尚未读取到主持配置。</p>}
+            <div className="form-grid"><label>操作原因<input value={hostReason} onChange={(event) => setHostReason(event.target.value)} /></label><label>操作确认码<input type="password" autoComplete="off" value={hostConfirmation} onChange={(event) => setHostConfirmation(event.target.value)} /></label></div>
+            <div className="inline-actions"><button className="secondary small" disabled={busy || !hostResolved} onClick={() => { if (hostResolved) void testHost(hostResolved.version); }}>测试连接</button><button className="ghost small" disabled={busy || !hostConfig?.previousActiveVersion} onClick={() => void activateHost(0, true)}>回滚到上一版本</button></div>
+            {testResult && <pre className="host-test">{JSON.stringify(testResult, null, 2)}</pre>}
+            <p className="fine-print">密钥只保存在服务端；这里只显示掩码。缺少密钥或服务不可达时，游戏按本地规则继续，并在玩家端记录回退原因。</p>
+          </section>
+          <section className="panel">
+            <h3>版本列表</h3>
+            <div className="host-versions">{hostConfig?.versions.map((entry) => <article key={entry.version} className={entry.version === hostConfig.activeVersion ? "active" : ""} data-testid={`host-version-${entry.version}`}>
+              <div><strong>v{entry.version} · {entry.label}</strong><span>{entry.provider} · {entry.model}</span><small>{entry.capabilities.join(" / ") || "无能力"} · 超时 {entry.timeoutMs}ms · {entry.enabled ? "可用" : "已停用"}{entry.hasSecret ? " · 已存密钥" : ""}</small></div>
+              <div className="inline-actions"><button className="quiet small" disabled={busy} onClick={() => void testHost(entry.version)}>测试</button><button className="secondary small" disabled={busy || !entry.enabled || entry.version === hostConfig.activeVersion} onClick={() => void activateHost(entry.version)}>{entry.version === hostConfig.activeVersion ? "当前" : "启用"}</button></div>
+            </article>)}</div>
+            {!hostConfig?.versions.length && <div className="empty">尚无主持配置。</div>}
+          </section>
+          <section className="panel">
+            <h3>新增配置版本</h3>
+            <form className="stack" onSubmit={createHostVersion}>
+              <label>配置名称<input required value={hostDraft.label} onChange={(event) => setHostDraft({ ...hostDraft, label: event.target.value })} /></label>
+              <div className="form-grid"><label>供应商<select value={hostDraft.provider} onChange={(event) => setHostDraft({ ...hostDraft, provider: event.target.value })}><option value="local-policy">本地规则（离线）</option><option value="openai-compatible">OpenAI 兼容服务</option></select></label><label>模型<input required value={hostDraft.model} onChange={(event) => setHostDraft({ ...hostDraft, model: event.target.value })} /></label></div>
+              <label>服务地址（远程主持必填）<input value={hostDraft.baseUrl} placeholder="https://…/v1" onChange={(event) => setHostDraft({ ...hostDraft, baseUrl: event.target.value })} /></label>
+              <label>服务端密钥（可选，保存后仅显示掩码）<input type="password" autoComplete="off" value={hostDraft.apiKey} onChange={(event) => setHostDraft({ ...hostDraft, apiKey: event.target.value })} /></label>
+              <div className="form-grid three"><label className="check-line"><input type="checkbox" checked={hostDraft.narration} onChange={(event) => setHostDraft({ ...hostDraft, narration: event.target.checked })} />朗读能力</label><label className="check-line"><input type="checkbox" checked={hostDraft.question} onChange={(event) => setHostDraft({ ...hostDraft, question: event.target.checked })} />问答能力</label><label>超时（毫秒）<input type="number" min={200} max={30000} value={hostDraft.timeoutMs} onChange={(event) => setHostDraft({ ...hostDraft, timeoutMs: Number(event.target.value) })} /></label></div>
+              <label>备注<input value={hostDraft.note} onChange={(event) => setHostDraft({ ...hostDraft, note: event.target.value })} /></label>
+              <div className="form-grid"><label>操作原因<input required value={hostReason} onChange={(event) => setHostReason(event.target.value)} /></label><label>操作确认码<input type="password" autoComplete="off" required value={hostConfirmation} onChange={(event) => setHostConfirmation(event.target.value)} /></label></div>
+              <button className="primary" disabled={busy}>保存配置版本</button>
+            </form>
+          </section>
+        </div>
+      </>}
+
+      {tab === "security" && <>
+        <section className="section-heading"><div><h2>账号与会话</h2><p>首个管理员由部署环境或一次性开通令牌建立；重置密码与撤销会话会立即失效旧令牌。</p></div><span className="count">会话纪元 {sessionEpoch}</span></section>
+        <div className="host-layout">
+          <section className="panel"><h3>当前会话</h3><p>管理员 <strong>{admin.email}</strong> · 角色 {role === "owner" ? "所有者" : "操作员"}</p><div className="form-grid"><label>操作原因<input value={securityReason} onChange={(event) => setSecurityReason(event.target.value)} /></label><label>操作确认码<input type="password" autoComplete="off" value={securityConfirmation} onChange={(event) => setSecurityConfirmation(event.target.value)} /></label></div><div className="inline-actions"><button className="danger small" disabled={busy} onClick={() => void revokeSessions()}>撤销全部会话</button></div><p className="fine-print">撤销后本页立即退出，所有旧令牌失效；重新登录即可继续。</p></section>
+          <section className="panel"><h3>修改密码</h3><form className="stack" onSubmit={changePassword}><label>当前密码<input type="password" required autoComplete="current-password" value={security.currentPassword} onChange={(event) => setSecurity({ ...security, currentPassword: event.target.value })} /></label><label>新密码（至少 12 位）<input type="password" required minLength={12} autoComplete="new-password" value={security.newPassword} onChange={(event) => setSecurity({ ...security, newPassword: event.target.value })} /></label><button className="primary" disabled={busy || security.newPassword.length < 12}>更新密码并撤销其他会话</button></form></section>
+          <section className="panel"><h3>管理员账号</h3><div className="table-wrap"><table><thead><tr><th>账号</th><th>角色</th><th>状态</th><th>会话</th></tr></thead><tbody>{accounts.map((account) => <tr key={account.id}><td>{account.displayName}<br /><small>{account.email}</small></td><td>{account.role === "owner" ? "所有者" : "操作员"}</td><td>{account.disabled ? "已停用" : "正常"}</td><td>{account.id === admin.id ? <span className="fine-print">当前账号</span> : <button className="quiet small" disabled={busy || role !== "owner"} onClick={() => void revokeAccount(account.id)}>撤销会话</button>}</td></tr>)}{!accounts.length && <tr><td colSpan={4}>当前部署使用环境变量管理员，未启用账号存储。</td></tr>}</tbody></table></div><p className="fine-print">只有所有者可以撤销其他管理员的会话。玩家账号与管理账号完全隔离，玩家令牌无法访问本后台。</p></section>
+        </div>
       </>}
 
       {tab === "audit" && <section><div className="section-heading"><div><h2>审计日志</h2><p>记录成功的关键操作，不含密码、令牌或确认码。</p></div><span className="count">最近 {audit.length} 条</span></div><div className="audit-list">{audit.map((entry) => <article className="audit-card" key={entry.id}><div><strong>{auditNames[entry.action]}</strong><span>{entry.object.id} · v{entry.object.version}</span></div><dl><div><dt>操作者</dt><dd>{entry.actor.email}</dd></div><div><dt>时间</dt><dd>{formatTime(entry.at)}</dd></div><div><dt>原因</dt><dd>{entry.reason}</dd></div><div><dt>traceId</dt><dd><code>{entry.traceId}</code></dd></div></dl></article>)}</div></section>}

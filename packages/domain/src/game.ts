@@ -22,6 +22,19 @@ export interface HostState {
   connected: boolean;
 }
 
+/**
+ * Which host path actually produced a verdict. Recorded per answer so operators
+ * can tell a real model-assisted session from a local fallback.
+ */
+export interface HostExecution {
+  path: "local" | "assisted" | "fallback";
+  configVersion: number;
+  provider: string;
+  model: string;
+  latencyMs: number;
+  degradedReason?: string;
+}
+
 export interface PublicAnswer {
   questionId: string;
   playerId: string;
@@ -32,6 +45,7 @@ export interface PublicAnswer {
   needsReview: boolean;
   formal: boolean;
   eyeIds?: string[];
+  execution?: HostExecution;
 }
 
 export interface GameFlags {
@@ -76,6 +90,10 @@ export interface GameState {
   updatedAt: string;
   players: PlayerSeat[];
   host: HostState;
+  /** Host configuration pinned at game creation; never re-read for a running session. */
+  hostConfigVersion?: number;
+  hostConfigProvider?: string;
+  hostConfigModel?: string;
   currentPlayerId?: string;
   pendingQuestion?: PendingQuestion;
   pendingFinalAnswer?: PendingFinalAnswer;
@@ -103,6 +121,7 @@ export interface PublicGameState {
   updatedAt: string;
   players: PlayerSeat[];
   host: { kind: HostKind; connected: boolean };
+  hostConfigVersion?: number;
   currentPlayerId?: string;
   turnDeadlineAt?: string;
   answers: PublicAnswer[];
@@ -181,6 +200,8 @@ export interface CreateGameInput {
   now: string;
   turnSeconds?: number;
   hintPoints?: number;
+  /** Host configuration pinned for the whole session. */
+  hostConfig?: { version: number; provider: string; model: string };
 }
 
 export interface HostQuestionInput {
@@ -198,6 +219,7 @@ export interface HostAnswer {
   policyId?: string;
   needsReview: boolean;
   reason?: string;
+  execution?: HostExecution;
 }
 
 export interface FinalAnswerInput {
@@ -261,6 +283,7 @@ export function publicState(state: GameState, puzzle: PuzzlePackage): PublicGame
     updatedAt: state.updatedAt,
     players: state.players,
     host: { kind: state.host.kind, connected: state.host.connected },
+    ...(state.hostConfigVersion !== undefined ? { hostConfigVersion: state.hostConfigVersion } : {}),
     currentPlayerId: state.currentPlayerId,
     turnDeadlineAt: state.playMode === "MULTIPLAYER" ? state.turnDeadlineAt : undefined,
     answers: state.answers.map((answer) => answer.outcome === "PARTIAL" ? { ...answer, formal: false } : answer),

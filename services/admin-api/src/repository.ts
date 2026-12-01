@@ -49,6 +49,17 @@ export type StoredKnowledgeRecord = KnowledgeRecord & {
   playtestFinalAnswer?: string;
   playtestHints?: string[];
   approval?: { version: number; contentHash: string; at: string };
+  /** Authorship linkage used to forbid self-review. */
+  authorReviewerId?: string;
+  authorLabel?: string;
+  /** The independent reviewer conclusion that satisfied the human-review gate. */
+  reviewerReview?: {
+    assignmentId: string;
+    reviewerId: string;
+    reviewerEmail: string;
+    decidedAt: string;
+    decision: "PASS" | "REVISE" | "REJECT";
+  };
 };
 
 export interface StoredKnowledgeBaseDocument extends Omit<KnowledgeBaseDocument, "records"> {
@@ -347,7 +358,9 @@ export function isAuditEntry(value: unknown): value is AdminAuditEntry {
   const entry = value as Partial<AdminAuditEntry>;
   const object = entry.object;
   const objectValid = object && typeof object.id === "string" && Number.isInteger(object.version)
-    && (object.type === "puzzle" || (object.type === "idea" && object.version === 1));
+    && (object.type === "puzzle" || object.type === "admin" || object.type === "host-config" || object.type === "reviewer"
+      || object.type === "assignment" || object.type === "assist-config" || object.type === "assist-run"
+      || (object.type === "idea" && object.version === 1));
   return typeof entry.id === "string" && typeof entry.at === "string" && Number.isFinite(Date.parse(entry.at))
     && typeof entry.actor?.id === "string" && typeof entry.actor?.email === "string"
     && Boolean(objectValid) && typeof entry.action === "string" && typeof entry.reason === "string" && typeof entry.traceId === "string";

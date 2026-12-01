@@ -1,8 +1,8 @@
 {
-  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
-  "degradedAudio": false,
+  "artifact": "E:\\海龟\\release\\0.4.0\\谜汤-0.4.0-portable.exe",
+  "degradedAudio": true,
   "speechFailure": true,
-  "startedAt": "2026-12-01T02:06:37.627Z",
+  "startedAt": "2026-12-01T04:11:22.724Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -11,7 +11,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:61817"
+      "details": "http://127.0.0.1:49434"
     },
     {
       "name": "speech backend failure is reproducible",
@@ -36,11 +36,7 @@
       ]
     },
     {
-      "name": "V0.3.2 menu label",
-      "passed": true
-    },
-    {
-      "name": "menu music starts on its first user gesture",
+      "name": "V0.4.0 menu label",
       "passed": true
     },
     {
@@ -64,32 +60,40 @@
       "details": 0.75
     },
     {
+      "name": "V0.4 atmosphere follows the key-eye stage and defaults on",
+      "passed": true,
+      "details": {
+        "present": true,
+        "checked": true
+      }
+    },
+    {
       "name": "reduced stimulation suppresses effects and motion",
       "passed": true
     },
     {
-      "name": "packaged offline audio assets",
+      "name": "offline audio requests fail in degraded mode",
       "passed": true,
       "details": [
         {
           "name": "ambient-rain.wav",
-          "ok": true,
-          "bytes": 441044
+          "ok": false,
+          "bytes": 0
         },
         {
           "name": "ui-click.wav",
-          "ok": true,
-          "bytes": 7100
+          "ok": false,
+          "bytes": 0
         },
         {
           "name": "answer-chime.wav",
-          "ok": true,
-          "bytes": 22094
+          "ok": false,
+          "bytes": 0
         },
         {
           "name": "reveal-theme.wav",
-          "ok": true,
-          "bytes": 352844
+          "ok": false,
+          "bytes": 0
         }
       ]
     },
@@ -108,7 +112,8 @@
         "status": "live",
         "catalogVersion": "2026-11-30T00:00:00.000Z",
         "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e",
-        "puzzleCount": 15
+        "puzzleCount": 15,
+        "host": null
       }
     },
     {
@@ -172,6 +177,14 @@
     {
       "name": "skip enters the reasoning room without another question",
       "passed": true
+    },
+    {
+      "name": "V0.4 atmosphere stage matches the key-eye indicator",
+      "passed": true,
+      "details": {
+        "stageClass": "stage-fog",
+        "statusText": "迷雾单人模式 · 不限时本局 0:00放弃并揭晓线索与记录 0/3"
+      }
     },
     {
       "name": "1440 desktop uses the V2 three-column study room",
@@ -362,14 +375,14 @@
     {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-12-01T02:06:50.131Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":61817,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n{\"at\":\"2026-12-01T02:07:11.662Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":64055,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n"
+      "details": "{\"at\":\"2026-12-01T04:11:33.818Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":49434,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-1miIMG\\\\save\"}\n{\"at\":\"2026-12-01T04:11:51.256Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":62543,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-1miIMG\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:61817",
-        "secondOrigin": "http://127.0.0.1:64055"
+        "firstOrigin": "http://127.0.0.1:49434",
+        "secondOrigin": "http://127.0.0.1:62543"
       }
     },
     {
@@ -401,13 +414,34 @@
       "name": "offline guest made no remote requests",
       "passed": true,
       "details": []
+    },
+    {
+      "name": "audio failures were actually exercised",
+      "passed": true,
+      "details": 14
     }
   ],
   "exceptions": [],
   "console": [
     {
       "type": "warning",
-      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/reveal-theme.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ui-click.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/answer-chime.wav"
     },
     {
       "type": "warning",
@@ -432,138 +466,232 @@
     {
       "type": "warning",
       "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ambient-rain.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/reveal-theme.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/ui-click.wav"
+    },
+    {
+      "type": "warning",
+      "text": "Audio unavailable: /audio/answer-chime.wav"
     }
   ],
   "remoteRequests": [],
-  "blockedAudioRequests": 0,
+  "blockedAudioRequests": 14,
   "apiResponses": [
     {
-      "url": "http://127.0.0.1:61817/api/puzzles",
+      "requestId": "59112.5",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.6",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.7",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.8",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.9",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:49434/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/catalog-status",
+      "url": "http://127.0.0.1:49434/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/health",
+      "url": "http://127.0.0.1:49434/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/puzzles",
+      "requestId": "59112.13",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.14",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.15",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "59112.16",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:49434/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/catalog-status",
+      "url": "http://127.0.0.1:49434/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games",
+      "url": "http://127.0.0.1:49434/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 400
     },
     {
-      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:49434/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/puzzles",
+      "requestId": "49944.5",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49944.6",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49944.7",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49944.8",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "requestId": "49944.9",
+      "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
+      "canceled": false
+    },
+    {
+      "url": "http://127.0.0.1:62543/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/catalog-status",
+      "url": "http://127.0.0.1:62543/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/health",
+      "url": "http://127.0.0.1:62543/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:62543/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/puzzles",
+      "url": "http://127.0.0.1:62543/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:62543/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "url": "http://127.0.0.1:62543/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "url": "http://127.0.0.1:62543/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/reveal",
+      "url": "http://127.0.0.1:62543/api/games/efe9a5d0-d771-46c4-b4f4-c0649c71cfb1/reveal",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:61817"
+      "url": "http://127.0.0.1:49434"
     },
     {
-      "url": "http://127.0.0.1:64055"
+      "url": "http://127.0.0.1:62543"
     }
   ],
   "readingScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-reading.png",

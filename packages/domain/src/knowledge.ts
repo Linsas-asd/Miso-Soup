@@ -27,6 +27,8 @@ export interface TopicIdea {
   status: IdeaStatus;
   decisionReason?: string;
   puzzleId?: string;
+  /** Set when an invited reviewer authored the idea; used to forbid self-review. */
+  authorReviewerId?: string;
   createdAt: string;
   updatedAt: string;
 }
