@@ -166,3 +166,17 @@ legend { padding: 0 6px; }
 .host-test { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 255, 255, .08); font-size: 12px; color: #b9c4d2; overflow-x: auto; white-space: pre-wrap; }
 .bootstrap-form { margin-top: 18px; }
 .bootstrap-toggle { margin-top: 10px; }
+
+/* V0.4.1 受邀审查员与内容辅审 */
+.reviewer-panel, .assist-panel { display: grid; gap: 18px; }
+.invite-result { border-color: #5c5024; background: #1d1a10; }
+.invite-code { display: block; padding: 12px 14px; margin: 10px 0; color: #ffe9b8; background: #0b0f14; border: 1px dashed #6b5a28; border-radius: 8px; font: 14px/1.5 "Cascadia Code", Consolas, monospace; word-break: break-all; }
+.check-grid { display: grid; gap: 8px; margin: 4px 0; padding: 12px; border: 1px solid #263548; border-radius: 9px; }
+.check-grid legend { padding: 0 6px; color: #91a4bb; font-size: 12px; }
+.suggestion-blocker { border-left: 3px solid #db6c73; }
+.suggestion-warn { border-left: 3px solid #d6b576; }
+.suggestion-info { border-left: 3px solid #4d7f9c; }
+.issue-list li small { display: block; margin-top: 3px; color: #788ba3; font-size: 11px; }
+.assist-run { padding: 14px; margin-top: 12px; background: #0c121a; border: 1px solid #263548; border-radius: 10px; }
+.assist-run header { display: flex; justify-content: space-between; gap: 12px; color: #b7c5d8; font-size: 13px; }
+.transfer-form { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #2b394b; }

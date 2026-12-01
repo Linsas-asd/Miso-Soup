@@ -1,9 +1,9 @@
 {
-  "startedAt": "2026-12-01T04:13:39.791Z",
-  "installer": "E:\\海龟\\release\\0.4.0\\谜汤-0.4.0-安装包.exe",
-  "portable": "E:\\海龟\\release\\0.4.0\\谜汤-0.4.0-portable.exe",
-  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\install",
-  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\profile",
+  "startedAt": "2026-12-01T08:02:19.608Z",
+  "installer": "E:\\海龟\\release\\0.4.1-nsis\\谜汤-0.4.1-安装包.exe",
+  "portable": "E:\\海龟\\release\\0.4.1\\谜汤-0.4.1-portable.exe",
+  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-9BYvqI\\install",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-9BYvqI\\profile",
   "checks": [
     {
       "name": "installer process exits successfully",
@@ -15,13 +15,13 @@
     {
       "name": "silent NSIS installation",
       "passed": true,
-      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\install\\谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-9BYvqI\\install\\谜汤.exe"
     },
     {
       "name": "installed app creates an independent test save",
       "passed": true,
       "details": {
-        "gameId": "5bb4d9fe-465f-4223-a3e6-8c559b94ddbc",
+        "gameId": "166d926a-1fbc-4454-bb88-00b628b0f60f",
         "puzzleId": "puz_tutorial_light",
         "hintStatus": 200,
         "catalogCount": 15,
@@ -32,7 +32,7 @@
       "name": "installed app reads all fifteen puzzles including the new publication",
       "passed": true,
       "details": {
-        "gameId": "5bb4d9fe-465f-4223-a3e6-8c559b94ddbc",
+        "gameId": "166d926a-1fbc-4454-bb88-00b628b0f60f",
         "puzzleId": "puz_tutorial_light",
         "hintStatus": 200,
         "catalogCount": 15,
@@ -65,7 +65,7 @@
     {
       "name": "NSIS uninstaller exists",
       "passed": true,
-      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-yztcsT\\install\\Uninstall 谜汤.exe"
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-9BYvqI\\install\\Uninstall 谜汤.exe"
     },
     {
       "name": "installer process exits successfully",
@@ -90,7 +90,7 @@
       "name": "portable can resume save retained after uninstall",
       "passed": true,
       "details": {
-        "savedId": "5bb4d9fe-465f-4223-a3e6-8c559b94ddbc",
+        "savedId": "166d926a-1fbc-4454-bb88-00b628b0f60f",
         "status": 200,
         "version": 1,
         "continueAvailable": true,
@@ -106,8 +106,8 @@
   ],
   "exceptions": [],
   "sha256": {
-    "installer": "5d2f3eeeefa603357738dd2fa8e5e28220aa0d2dcd5fe61e13403cf77c5594ae",
-    "portable": "24b90b18dbdad13e67efc9b9fa6a932955d5e311fa066c2397e95d11a5bb32e8"
+    "installer": "eea3e5cc6c235d7f0805315b644441208559215b33b835f3c1ab9cd158fec2ec",
+    "portable": "613dde6809da7fbdecfecc4dffc7635845816ba77facf024cd057554f82b5d41"
   },
   "passed": true
 }

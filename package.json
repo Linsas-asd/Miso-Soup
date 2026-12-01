@@ -1,6 +1,6 @@
 {
   "name": "turtle-soup-desktop",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "main": "dist/desktop/main.mjs",
@@ -15,8 +15,9 @@
     "dev:player-api": "node --env-file-if-exists=services/player-api/.env services/player-api/src/server.ts",
     "dev:admin-api": "node --env-file-if-exists=services/admin-api/.env services/admin-api/src/server.ts",
     "dev:admin-web": "vite --config apps/admin-web/vite.config.ts",
+    "dev:reviewer-web": "vite --config apps/reviewer-web/vite.config.ts",
     "catalog": "node scripts/generate-published-catalog.ts",
-    "build": "npm run catalog && npm run assets && vite build --config apps/web/vite.config.ts && vite build --config apps/admin-web/vite.config.ts",
+    "build": "npm run catalog && npm run assets && vite build --config apps/web/vite.config.ts && vite build --config apps/admin-web/vite.config.ts && vite build --config apps/reviewer-web/vite.config.ts",
     "build:desktop": "npm run build && esbuild apps/desktop/main.ts --bundle --platform=node --format=esm --target=node24 --external:electron --outfile=dist/desktop/main.mjs && esbuild apps/desktop/preload.ts --bundle --platform=node --format=cjs --target=node24 --external:electron --outfile=dist/desktop/preload.cjs",
     "start:desktop": "electron dist/desktop/main.mjs",
     "dist:win": "npm run build:desktop && electron-builder --win portable nsis --x64",
@@ -32,6 +33,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "verify:admin:v04": "node scripts/verify-admin-v04.mjs",
     "verify:dual": "node scripts/verify-dual-account.mjs",
+    "verify:v041": "node scripts/verify-v041.mjs",
+    "verify:reviewer": "node scripts/verify-reviewer-browser.mjs",
     "eval:rule": "node scripts/evaluate-rule-host.mjs"
   },
   "dependencies": {

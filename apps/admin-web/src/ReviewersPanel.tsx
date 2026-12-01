@@ -84,12 +84,12 @@ export function ReviewersPanel({ puzzles, onChanged }: Props) {
   }
 
   return <div className="reviewer-panel" data-testid="reviewers-panel">
-    <section className="section-heading"><div><h2>受邀审查员（试点名单）</h2><p>邀请 → 激活 → 授权 → 分稿。审查员只能看到分给她的稿件版本，不能配置模型、发布、下架或回滚。</p></div><span className="count">{reviewers.length} 位审查员 · {applications.length} 份申请</span></section>
+    <section className="section-heading"><div><h2>受邀审查员（试点名单）</h2><p>邀请 → 激活 → 授权 → 分稿。审查员只能看到分给她的稿件版本，不能配置模型、发布、下架或回滚。</p></div><div className="inline-actions"><button className="quiet small" data-testid="reviewers-refresh" disabled={busy} onClick={() => void refresh().catch((failure: unknown) => setError(describeError(failure)))}>刷新名单</button><span className="count">{reviewers.length} 位审查员 · {applications.length} 份申请</span></div></section>
     {error && <div className="message error" role="alert">{error}</div>}
     {notice && <div className="message success" role="status">{notice}</div>}
     <div className="form-grid">
-      <label>操作原因<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      <label>操作确认码<input type="password" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
+      <label>操作原因<input data-testid="review-reason" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      <label>操作确认码<input data-testid="review-confirmation" type="password" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
     </div>
 
     {inviteResult && <section className="panel invite-result" data-testid="invite-result">
@@ -104,11 +104,11 @@ export function ReviewersPanel({ puzzles, onChanged }: Props) {
       <section className="panel">
         <h3>发放邀请</h3>
         <form className="stack" onSubmit={submitInvite}>
-          <label>审查员邮箱<input type="email" required value={invite.email} onChange={(event) => setInvite({ ...invite, email: event.target.value })} /></label>
-          <label>显示名称<input value={invite.displayName} placeholder="留空则使用申请或邮箱前缀" onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label>
+          <label>审查员邮箱<input data-testid="invite-email" type="email" required value={invite.email} onChange={(event) => setInvite({ ...invite, email: event.target.value })} /></label>
+          <label>显示名称<input data-testid="invite-name" value={invite.displayName} placeholder="留空则使用申请或邮箱前缀" onChange={(event) => setInvite({ ...invite, displayName: event.target.value })} /></label>
           <label>关联申请<select value={invite.applicationId} onChange={(event) => setInvite({ ...invite, applicationId: event.target.value })}><option value="">不关联（直接邀请）</option>{applications.filter((application) => !invitedApplicationIds.has(application.id)).map((application) => <option key={application.id} value={application.id}>{application.displayName} · {application.email}</option>)}</select></label>
           <label>备注<input value={invite.note} onChange={(event) => setInvite({ ...invite, note: event.target.value })} /></label>
-          <button className="primary" disabled={busy || !confirmation}>{busy ? "处理中…" : "创建邀请"}</button>
+          <button className="primary" data-testid="invite-submit" disabled={busy || !confirmation}>{busy ? "处理中…" : "创建邀请"}</button>
         </form>
       </section>
 
@@ -129,11 +129,11 @@ export function ReviewersPanel({ puzzles, onChanged }: Props) {
       <section className="panel">
         <h3>分稿</h3>
         <form className="stack" onSubmit={(event) => { event.preventDefault(); void run(async () => { await adminApi.assignReviewer(assign.reviewerId, { puzzleId: assign.puzzleId, ...(assign.dueAt ? { dueAt: assign.dueAt } : {}), note: assign.note }, reason, confirmation); }, "已分稿；审查员只能看到该版本。"); }}>
-          <label>审查员<select required value={assign.reviewerId} onChange={(event) => setAssign({ ...assign, reviewerId: event.target.value })}><option value="">选择已授权审查员</option>{authorized.map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.displayName} · {reviewer.email}</option>)}</select></label>
-          <label>稿件（仅人工审核中）<select required value={assign.puzzleId} onChange={(event) => setAssign({ ...assign, puzzleId: event.target.value })}><option value="">选择稿件</option>{reviewable.map((puzzle) => <option key={puzzle.id} value={puzzle.id}>{puzzle.title} · v{puzzle.version}</option>)}</select></label>
+          <label>审查员<select data-testid="assign-reviewer" required value={assign.reviewerId} onChange={(event) => setAssign({ ...assign, reviewerId: event.target.value })}><option value="">选择已授权审查员</option>{authorized.map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.displayName} · {reviewer.email}</option>)}</select></label>
+          <label>稿件（仅人工审核中）<select data-testid="assign-puzzle" required value={assign.puzzleId} onChange={(event) => setAssign({ ...assign, puzzleId: event.target.value })}><option value="">选择稿件</option>{reviewable.map((puzzle) => <option key={puzzle.id} value={puzzle.id}>{puzzle.title} · v{puzzle.version}</option>)}</select></label>
           <label>截止时间（可选）<input type="datetime-local" value={assign.dueAt} onChange={(event) => setAssign({ ...assign, dueAt: event.target.value ? new Date(event.target.value).toISOString() : "" })} /></label>
           <label>分稿说明<input value={assign.note} onChange={(event) => setAssign({ ...assign, note: event.target.value })} /></label>
-          <button className="primary" disabled={busy || !confirmation || !assign.reviewerId || !assign.puzzleId}>{busy ? "处理中…" : "分稿"}</button>
+          <button className="primary" data-testid="assign-submit" disabled={busy || !confirmation || !assign.reviewerId || !assign.puzzleId}>{busy ? "处理中…" : "分稿"}</button>
           {authorized.length === 0 && <p className="fine-print">尚未有已授权审查员；先邀请并授权。</p>}
         </form>
         {transfer.assignmentId && <form className="stack transfer-form" onSubmit={(event) => { event.preventDefault(); void run(async () => { await adminApi.transferAssignment(transfer.assignmentId, transfer.reviewerId, "转派", reason, confirmation); setTransfer({ assignmentId: "", reviewerId: "" }); }, "已转派；原审查员立即失去该稿件权限。"); }}>

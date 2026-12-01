@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { ApiError, api, type CatalogStatus, type RevealPayload, type StorageHealth } from "./api.ts";
 import { getClientStorageStatus, getClientValue, removeClientValue, setClientValue, subscribeClientStorageStatus, type ClientStorageStatus } from "./client-state.ts";
 import { AudioManager, loadAudioSettings, saveAudioSettings, type AudioSettings } from "./audio.ts";
-import { extractVerificationToken, OnlineError, PlayerOnlineClient, type PlayerProfile } from "./online.ts";
+import { extractVerificationToken, OnlineError, PlayerOnlineClient, type PlayerProfile, type ReviewerApplicationView } from "./online.ts";
 import { createSpeechProvider, type SpeechProgress } from "./speech.ts";
 import type { PublicAnswer, PublicGameState } from "../../../packages/domain/src/game.ts";
 import type { PublicPuzzle } from "../../../packages/domain/src/types.ts";
@@ -60,6 +60,7 @@ export function App() {
   const [notes, setNotes] = useState<Record<string, string>>(() => readLocal("mitang-notes", {}));
   const [token, setToken] = useState<string | null>(null);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
+  const [reviewerStatus, setReviewerStatus] = useState<ReviewerApplicationView | null>(null);
   const [storage, setStorage] = useState<StorageHealth>();
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>();
   const [startedAt, setStartedAt] = useState<number>(Date.now());
@@ -363,6 +364,12 @@ export function App() {
     if (window.mitangDesktop) await window.mitangDesktop.setPlayerSession(value); else await setClientValue("mitang-player-token", value);
     setToken(value);
   }
+  async function refreshReviewerStatus(): Promise<void> {
+    if (!token) { setReviewerStatus(null); return; }
+    try { setReviewerStatus(await new PlayerOnlineClient(token).reviewerApplication()); }
+    catch { setReviewerStatus(null); }
+  }
+  useEffect(() => { void refreshReviewerStatus(); }, [token, showAccount]);
   async function login(email: string, password: string): Promise<void> {
     const result = await new PlayerOnlineClient(null).login(email, password); await saveToken(result.token); setProfile(result.user); setShowAccount(false); setNotice(`欢迎回来，${result.user.nickname}`);
   }
@@ -437,7 +444,7 @@ export function App() {
       {showAnswer && <Modal title="提交你的汤底" onClose={() => setShowAnswer(false)}><p className="modal-intro">请还原完整因果链，而不只是猜中一个关键词。</p><form onSubmit={(event) => void submitFinal(event)}><textarea autoFocus aria-label="完整汤底答案" value={finalAnswer} onChange={(event) => setFinalAnswer(event.target.value)} maxLength={3000} placeholder="谁？发生了什么？为什么？关键证据是什么？" /><div className="modal-footer"><span>{finalAnswer.length} / 3000</span><button type="button" className="ghost" onClick={() => setShowAnswer(false)}>再想想</button><button className="primary" disabled={busy || !finalAnswer.trim()}>{busy ? "判定中…" : "提交判定"}</button></div></form></Modal>}
       {showGiveUp && <Modal title="要放弃本局吗？" onClose={() => setShowGiveUp(false)}><p className="modal-intro">汤底将被揭晓，本局会记录为放弃。</p><div className="modal-footer"><button className="ghost" onClick={() => setShowGiveUp(false)}>继续推理</button><button className="danger" disabled={busy} onClick={() => void giveUp()}>揭晓真相</button></div></Modal>}
       {showSettings && <SettingsModal settings={settings} update={updateSetting} voices={voices} storage={storage} clientSaveStatus={clientSaveStatus} onRefreshStorage={() => void api.health().then((health) => setStorage(health.storage))} onMaintenance={async (action) => { await api.maintainStorage(action); if (action === "clear") await clearSavedGame(); setScreen("menu"); const health = await api.health(); setStorage(health.storage); setNotice(action === "clear" ? "本地存档已清空" : "已从备份恢复存档"); }} onClose={() => setShowSettings(false)} />}
-      {showAccount && <AccountModal profile={profile} busy={busy} onClose={() => setShowAccount(false)} onLogin={login} onLogout={() => void logout()} onRegister={async (email, nickname, password) => { await new PlayerOnlineClient(null).register(email, nickname, password); }} onVerify={async (value) => { await new PlayerOnlineClient(null).verify(extractVerificationToken(value)); setNotice("邮箱验证成功，请登录"); }} onResetRequest={async (email) => { await new PlayerOnlineClient(null).resetRequest(email); }} onReset={async (value, password) => { await new PlayerOnlineClient(null).reset(extractVerificationToken(value), password); }} onAuthenticated={authenticated} />}
+      {showAccount && <AccountModal profile={profile} busy={busy} reviewerStatus={reviewerStatus} onClose={() => setShowAccount(false)} onLogin={login} onLogout={() => void logout()} onRegister={async (email, nickname, password) => { await new PlayerOnlineClient(null).register(email, nickname, password); }} onVerify={async (value) => { await new PlayerOnlineClient(null).verify(extractVerificationToken(value)); setNotice("邮箱验证成功，请登录"); }} onResetRequest={async (email) => { await new PlayerOnlineClient(null).resetRequest(email); }} onReset={async (value, password) => { await new PlayerOnlineClient(null).reset(extractVerificationToken(value), password); }} onAuthenticated={authenticated} onApplyReviewer={async (statement, availability) => { if (!token) throw new Error("请先登录在线账户"); await new PlayerOnlineClient(token).applyReviewer(statement, availability); await refreshReviewerStatus(); setNotice("审查员申请已提交，等待管理员审核"); }} />}
     </div>
   );
 }
@@ -625,7 +632,41 @@ function SettingsModal({ settings, update, voices, storage, clientSaveStatus, on
   return <Modal title="设置与诊断" onClose={onClose}><div className="settings-grid"><section><h3>声音</h3><label className="check-line"><input type="checkbox" checked={settings.masterMuted} onChange={(event) => update("masterMuted", event.target.checked)} />总静音</label><label className="check-line"><input type="checkbox" checked={settings.narrationMuted} onChange={(event) => update("narrationMuted", event.target.checked)} />旁白静音</label>{([["musicVolume", "背景音乐"], ["sfxVolume", "提示音效"], ["narrationVolume", "旁白音量"]] as const).map(([key, label]) => <label className="range-line" key={key}><span>{label}</span><input type="range" min="0" max="1" step="0.05" value={settings[key]} onChange={(event) => update(key, Number(event.target.value))} /><b>{Math.round(settings[key] * 100)}%</b></label>)}</section><section><h3>系统语音</h3><label className="range-line"><span>语速</span><input type="range" min="0.6" max="1.6" step="0.1" value={settings.voiceRate} onChange={(event) => update("voiceRate", Number(event.target.value))} /><b>{settings.voiceRate.toFixed(1)}×</b></label><label className="select-line">系统音色<select value={settings.voiceName} onChange={(event) => update("voiceName", event.target.value)}><option value="">系统默认（中文优先）</option>{voices.map((voice) => <option key={voice.name} value={voice.name}>{voice.name} · {voice.lang}</option>)}</select></label><label className="check-line"><input type="checkbox" checked={settings.autoReadReveal} onChange={(event) => update("autoReadReveal", event.target.checked)} />揭晓时自动朗读汤底</label><small>语音由 Windows 系统音色离线合成；不可用时自动降级为文字。</small></section><section><h3>显示与舒适度</h3><label className="check-line"><input type="checkbox" checked={settings.reduceMotion} onChange={(event) => update("reduceMotion", event.target.checked)} />减少动态效果与刺激音效</label><label className="check-line"><input type="checkbox" checked={settings.atmosphereEnabled} onChange={(event) => update("atmosphereEnabled", event.target.checked)} />环境音与光影随汤眼变化</label><label className="range-line"><span>字号</span><input type="range" min="14" max="22" step="1" value={settings.fontSize} onChange={(event) => update("fontSize", Number(event.target.value))} /><b>{settings.fontSize}px</b></label></section><section><h3>本地存档</h3><p className={`storage-status ${storage?.ok === false ? "bad" : ""}`}>{storage ? storage.ok ? "存档结构正常" : `存档异常：${storage.error ?? "未知错误"}` : "正在检查存档…"}</p><small>{storage?.hasBackup ? "已发现上次有效备份。" : "暂无备份。完成一次操作后会自动生成。"} 存档位于 Electron userData/save，不会上传。</small><p className={`storage-status ${clientSaveStatus === "error" ? "bad" : ""}`}>设置与笔记：{clientSaveStatus === "error" ? "写入失败，请检查磁盘权限；当前页面内容尚未丢失" : clientSaveStatus === "saving" ? "正在写入本机" : "已写入本机"}</p><small>诊断仅记录脱敏事件与错误，不记录口令、令牌或未揭晓的汤底。</small><div className="settings-actions"><button className="ghost" onClick={onRefreshStorage}>重新检查</button><button className="ghost" disabled={busy || !storage?.hasBackup} onClick={() => void maintain("recover")}>恢复备份</button><button className="danger" disabled={busy} onClick={() => void maintain("clear")}>清空存档</button></div></section></div></Modal>;
 }
 
-function AccountModal({ profile, busy, onClose, onLogin, onLogout, onRegister, onVerify, onResetRequest, onReset, onAuthenticated }: { profile: PlayerProfile | null; busy: boolean; onClose: () => void; onLogin: (email: string, password: string) => Promise<void>; onLogout: () => void; onRegister: (email: string, nickname: string, password: string) => Promise<void>; onVerify: (value: string) => Promise<void>; onResetRequest: (email: string) => Promise<void>; onReset: (value: string, password: string) => Promise<void>; onAuthenticated: (action: (client: PlayerOnlineClient) => Promise<void>) => Promise<void> }) {
+function ReviewerApplicationSection({ status, verified, busy, onApply }: { status: ReviewerApplicationView | null; verified: boolean; busy: boolean; onApply: (statement: string, availability: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [statement, setStatement] = useState("");
+  const [availability, setAvailability] = useState("");
+  const [busyLocal, setBusyLocal] = useState(false);
+  const [error, setError] = useState("");
+  const application = status?.application ?? null;
+  const decision = status?.decision ?? null;
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault(); setBusyLocal(true); setError("");
+    try { await onApply(statement.trim(), availability.trim()); setOpen(false); setStatement(""); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "提交失败"); }
+    finally { setBusyLocal(false); }
+  }
+  let statusText = "你还不是试点审查员。申请不会授予任何管理或发布权限。";
+  if (decision?.status === "INVITED") statusText = `已受邀（${new Date(decision.at).toLocaleDateString("zh-CN")}）。请使用管理员通过外部渠道交付的邀请码，在独立审查台激活账号。申请本身不赋予审查权限。`;
+  else if (decision?.status === "REJECTED") statusText = "本次申请未通过。你可以补充说明后重新申请。";
+  else if (application?.status === "APPLIED") statusText = "申请已提交，等待管理员审核。审核期间仍可正常游玩。";
+  const canApply = verified && (!application || decision?.status === "REJECTED");
+  return <section className="reviewer-application">
+    <h3>受邀审查员申请</h3>
+    <p className="reviewer-status" role="status">{statusText}</p>
+    {status?.invitationExpiresAt && decision?.status === "INVITED" && <small>邀请有效期至 {new Date(status.invitationExpiresAt).toLocaleString("zh-CN")}。</small>}
+    {!verified && <small>申请需要先完成邮箱验证。</small>}
+    {canApply && !open && <button type="button" className="secondary" disabled={busy} onClick={() => setOpen(true)}>申请加入试点</button>}
+    {open && <form className="reviewer-form" onSubmit={(event) => void submit(event)}>
+      <label>为什么想参与复审？<textarea required minLength={30} maxLength={1000} rows={4} value={statement} onChange={(event) => setStatement(event.target.value)} placeholder="说明你对海龟汤结构、逻辑自洽或测试问法的经验（30–1000 字）。" /></label>
+      <label>可投入时间<input required maxLength={120} value={availability} onChange={(event) => setAvailability(event.target.value)} placeholder="例如：每周 3 小时，周末为主" /></label>
+      {error && <p className="form-error">{error}</p>}
+      <div className="modal-footer"><button type="button" className="ghost" onClick={() => setOpen(false)}>取消</button><button className="primary" disabled={busyLocal || statement.trim().length < 30 || !availability.trim()}>{busyLocal ? "提交中…" : "提交申请"}</button></div>
+    </form>}
+  </section>;
+}
+
+function AccountModal({ profile, busy, reviewerStatus, onClose, onLogin, onLogout, onRegister, onVerify, onResetRequest, onReset, onAuthenticated, onApplyReviewer }: { profile: PlayerProfile | null; busy: boolean; reviewerStatus: ReviewerApplicationView | null; onClose: () => void; onLogin: (email: string, password: string) => Promise<void>; onLogout: () => void; onRegister: (email: string, nickname: string, password: string) => Promise<void>; onVerify: (value: string) => Promise<void>; onResetRequest: (email: string) => Promise<void>; onReset: (value: string, password: string) => Promise<void>; onAuthenticated: (action: (client: PlayerOnlineClient) => Promise<void>) => Promise<void>; onApplyReviewer: (statement: string, availability: string) => Promise<void> }) {
   const [mode, setMode] = useState<AccountMode>("login"); const [email, setEmail] = useState(""); const [nickname, setNickname] = useState(""); const [password, setPassword] = useState(""); const [currentPassword, setCurrentPassword] = useState(""); const [code, setCode] = useState(""); const [message, setMessage] = useState(""); const [error, setError] = useState("");
   const submit = async (event: FormEvent): Promise<void> => { event.preventDefault(); setError(""); setMessage(""); try {
     if (mode === "login") await onLogin(email, password);
@@ -634,7 +675,7 @@ function AccountModal({ profile, busy, onClose, onLogin, onLogout, onRegister, o
     else if (mode === "reset-request") { await onResetRequest(email); setMessage("如果该邮箱已注册，重置邮件将被发送。"); }
     else { await onReset(code, password); setMode("login"); }
   } catch (reason) { setError(reason instanceof OnlineError || reason instanceof Error ? reason.message : "操作失败"); } };
-  if (profile) return <Modal title="在线玩家账户" onClose={onClose}><div className="account-profile"><span className="profile large">{profile.nickname.slice(0, 1)}</span><h3>{profile.nickname}</h3><p>{profile.email} · {profile.verified ? "已验证" : "未验证"}</p><small>云存档与跨设备同步尚未开放；你的本地进度仍只保存在这台电脑。</small></div><form onSubmit={(event) => { event.preventDefault(); void onAuthenticated((client) => client.changePassword(currentPassword, password)); }}><h3>修改密码</h3><input type="password" aria-label="当前密码" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /><input type="password" aria-label="新密码" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={12} /><button className="primary" disabled={busy || !currentPassword || password.length < 12}>更新密码</button></form><div className="modal-footer"><button className="ghost" onClick={onClose}>关闭</button><button className="danger" onClick={onLogout}>退出登录</button></div></Modal>;
+  if (profile) return <Modal title="在线玩家账户" onClose={onClose}><div className="account-profile"><span className="profile large">{profile.nickname.slice(0, 1)}</span><h3>{profile.nickname}</h3><p>{profile.email} · {profile.verified ? "已验证" : "未验证"}</p><small>云存档与跨设备同步尚未开放；你的本地进度仍只保存在这台电脑。</small></div><form onSubmit={(event) => { event.preventDefault(); void onAuthenticated((client) => client.changePassword(currentPassword, password)); }}><h3>修改密码</h3><input type="password" aria-label="当前密码" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /><input type="password" aria-label="新密码" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={12} /><button className="primary" disabled={busy || !currentPassword || password.length < 12}>更新密码</button></form><ReviewerApplicationSection status={reviewerStatus} verified={profile.verified} busy={busy} onApply={onApplyReviewer} /><div className="modal-footer"><button className="ghost" onClick={onClose}>关闭</button><button className="danger" onClick={onLogout}>退出登录</button></div></Modal>;
   const titles: Record<AccountMode, string> = { login: "登录玩家账户", register: "邮箱注册", verify: "验证邮箱", "reset-request": "找回密码", reset: "重置密码" };
   return <Modal title={titles[mode]} onClose={onClose}><div className="account-tabs">{([["login", "登录"], ["register", "注册"], ["reset-request", "忘记密码"]] as const).map(([id, label]) => <button key={id} className={mode === id ? "active" : ""} onClick={() => { setMode(id); setMessage(""); setError(""); }}>{label}</button>)}</div><p className="modal-intro">在线账户属于独立玩家服务，不提供管理员权限。未登录也可完整离线游玩。</p><form className="account-form" onSubmit={(event) => void submit(event)}>{mode === "register" && <label>昵称<input value={nickname} maxLength={40} required onChange={(event) => setNickname(event.target.value)} /></label>}{mode !== "verify" && mode !== "reset" && <label>邮箱<input type="email" value={email} required onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>}{(mode === "verify" || mode === "reset") && <label>验证令牌或邮件链接<input value={code} required onChange={(event) => setCode(event.target.value)} /></label>}{mode !== "verify" && mode !== "reset-request" && <label>{mode === "reset" ? "新密码" : "密码"}<input type="password" value={password} required minLength={mode === "login" ? undefined : 12} maxLength={128} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === "login" ? "current-password" : "new-password"} /></label>}<button className="primary" disabled={busy}>{busy ? "处理中…" : mode === "login" ? "登录" : mode === "register" ? "发送验证邮件" : mode === "verify" ? "完成验证" : mode === "reset-request" ? "发送重置邮件" : "重置密码"}</button></form>{message && <div className="account-message" role="status">{message}{mode === "register" && <button className="text-button" onClick={() => setMode("verify")}>已有令牌，前往验证</button>}{mode === "reset-request" && <button className="text-button" onClick={() => setMode("reset")}>已有令牌，前往重置</button>}</div>}{error && <p className="form-error">{error}</p>}<small className="privacy-note">令牌仅保存在系统安全存储中；邮件未配置时会明确提示，不影响离线模式。</small></Modal>;
 }

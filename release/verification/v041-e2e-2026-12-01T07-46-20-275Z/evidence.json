@@ -1,0 +1,330 @@
+{
+  "version": "0.4.1",
+  "startedAt": "2026-12-01T07:46:20.277Z",
+  "scope": "玩家申请→管理员邀请授权分稿→审查员辅审与退修→新版本重审→管理员试玩发布→桌面本地服务可玩→下架回滚→撤权",
+  "environment": {
+    "node": "v24.23.0",
+    "platform": "win32"
+  },
+  "dataDirectory": "E:/海龟/release/admin-ui-test-data/v041-2026-12-01T07-46-20-275Z",
+  "steps": [
+    {
+      "name": "管理员登录并录入主稿件草稿",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:20.664Z",
+      "durationMs": 99,
+      "detail": {
+        "puzzleId": "puz_v041_main",
+        "version": 1
+      }
+    },
+    {
+      "name": "邮箱玩家注册、验证、登录并提交审查员申请",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:20.763Z",
+      "durationMs": 215,
+      "detail": {
+        "applicationId": "rvapp_cf106c33cc274e60",
+        "duplicateStatus": 409
+      }
+    },
+    {
+      "name": "管理员看到申请、发放邀请，玩家端状态变为已受邀",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:20.978Z",
+      "durationMs": 37,
+      "detail": {
+        "applicationId": "rvapp_cf106c33cc274e60",
+        "reviewerId": "rvw_8c485b331f2344c0",
+        "status": "APPLIED",
+        "decision": "INVITED",
+        "invitationExpiresAt": "2026-12-04T07:46:20.981Z"
+      }
+    },
+    {
+      "name": "审查员激活、授权并登录独立审查台",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.015Z",
+      "durationMs": 103,
+      "detail": {
+        "reviewerId": "rvw_8c485b331f2344c0",
+        "status": "AUTHORIZED"
+      }
+    },
+    {
+      "name": "令牌跨端被拒：玩家、管理员、审查员三者互不通用",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.118Z",
+      "durationMs": 5,
+      "detail": {
+        "playerOnReview": 401,
+        "adminOnReview": 401,
+        "reviewerOnAdmin": 401,
+        "reviewerOnPlayers": 401,
+        "adminOnPlayer": 401,
+        "reviewerPublish": 404
+      }
+    },
+    {
+      "name": "审查员提交题材简投，管理员批准生成草稿并触发自审拦截",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.123Z",
+      "durationMs": 210,
+      "detail": {
+        "ideaId": "idea_9bd346b3afd84972",
+        "selfAuthoredPuzzleId": "puz_9bd346b3afd84972_ae30e9",
+        "selfAssign": 403
+      }
+    },
+    {
+      "name": "主稿件进入人工审核并分稿给审查员",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.333Z",
+      "durationMs": 57,
+      "detail": {
+        "assignmentId": "asg_f48fabecf2154991",
+        "version": 1,
+        "contentHash": "2cec4f842f646a95c8ee404ef284817d5d67b6e595e83f6375d824368f60a2b5"
+      }
+    },
+    {
+      "name": "审查员只看到被分配的版本，并生成带版本与配置记录的辅审建议",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.390Z",
+      "durationMs": 30,
+      "detail": {
+        "version": 1,
+        "configVersion": 1,
+        "mode": "local",
+        "fields": [
+          "title",
+          "surface",
+          "metadata",
+          "eyes",
+          "hints",
+          "factTypes",
+          "testCases"
+        ],
+        "redactedFields": [
+          "solution",
+          "factNames",
+          "rights",
+          "factGraph",
+          "narrative",
+          "answerAnchors",
+          "evidenceFactIds"
+        ],
+        "suggestions": 12
+      }
+    },
+    {
+      "name": "远程辅审只发送允许的片段，失败时降级且不改变审批状态",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.420Z",
+      "durationMs": 160,
+      "detail": {
+        "configVersion": 2,
+        "mode": "remote",
+        "outboundFields": [
+          "title",
+          "surface",
+          "metadata",
+          "eyes",
+          "hints",
+          "factTypes"
+        ],
+        "outboundContainsSolution": false,
+        "degradedCode": "REMOTE_HTTP_500",
+        "statusUnchanged": true
+      }
+    },
+    {
+      "name": "审查员提交退修结论，稿件回到待修订且分稿关闭",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.580Z",
+      "durationMs": 70,
+      "detail": {
+        "puzzleStatus": "REVISION_REQUIRED",
+        "assignmentStatus": "REVISE",
+        "repeat": 409
+      }
+    },
+    {
+      "name": "管理员修订生成新版本，旧分稿失效，重新分稿后审查员通过",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.650Z",
+      "durationMs": 190,
+      "detail": {
+        "newVersion": 2,
+        "secondAssignmentId": "asg_829568adce204c44",
+        "status": "PLAYTEST",
+        "oldAssignmentStale": true
+      }
+    },
+    {
+      "name": "管理员真实规则试玩、批准并发布",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.840Z",
+      "durationMs": 144,
+      "detail": {
+        "version": 2,
+        "metrics": {
+          "playtester": "联验试玩员",
+          "startedAt": "2026-12-01T07:46:21.841Z",
+          "completedAt": "2026-12-01T07:46:21.841Z",
+          "durationSeconds": 0,
+          "completionRate": 1,
+          "averageQuestions": 2,
+          "misjudgments": 0,
+          "score": 100,
+          "feedback": "规则回放与审查意见一致"
+        }
+      }
+    },
+    {
+      "name": "玩家公开目录只含安全字段，私稿与未发布稿不出现",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.984Z",
+      "durationMs": 14,
+      "detail": {
+        "publishedVersion": 2,
+        "entryVersion": 2,
+        "fields": [
+          "authorLabel",
+          "id",
+          "isTutorial",
+          "metadata",
+          "publishedAt",
+          "source",
+          "status",
+          "suggestedQuestions",
+          "surface",
+          "tags",
+          "themePackId",
+          "title",
+          "version"
+        ],
+        "status": "live"
+      }
+    },
+    {
+      "name": "桌面本地服务以固定版本开局，问答与揭晓不受在线服务影响",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:21.998Z",
+      "durationMs": 73,
+      "detail": {
+        "gameId": "b63e8a7c-9da0-4289-8068-f25486adfdf7",
+        "puzzleVersion": 2,
+        "answer": "YES",
+        "result": "WIN"
+      }
+    },
+    {
+      "name": "下架后新局不可选，旧局仍可揭晓；回滚后恢复可玩",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:22.071Z",
+      "durationMs": 133,
+      "detail": {
+        "deprecateCatalogVisible": false,
+        "rollbackVersion": 2,
+        "newGameVersion": 2
+      }
+    },
+    {
+      "name": "撤销审查员后旧会话失效，审计包含审查与辅审动作且不含凭据",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:46:22.204Z",
+      "durationMs": 41,
+      "detail": {
+        "reviewerRevoked": "REVIEWER_REVOKED",
+        "actions": 20,
+        "reviewerDecisionEntries": 2
+      }
+    }
+  ],
+  "permissionChecks": {
+    "playerOnReview": 401,
+    "adminOnReview": 401,
+    "reviewerOnAdmin": 401,
+    "reviewerOnPlayers": 401,
+    "adminOnPlayer": 401,
+    "reviewerPublish": 404
+  },
+  "catalogChecks": {
+    "publishedVersion": 2,
+    "entryVersion": 2,
+    "fields": [
+      "authorLabel",
+      "id",
+      "isTutorial",
+      "metadata",
+      "publishedAt",
+      "source",
+      "status",
+      "suggestedQuestions",
+      "surface",
+      "tags",
+      "themePackId",
+      "title",
+      "version"
+    ],
+    "status": "live"
+  },
+  "assistChecks": {
+    "local": {
+      "version": 1,
+      "configVersion": 1,
+      "mode": "local",
+      "fields": [
+        "title",
+        "surface",
+        "metadata",
+        "eyes",
+        "hints",
+        "factTypes",
+        "testCases"
+      ],
+      "redactedFields": [
+        "solution",
+        "factNames",
+        "rights",
+        "factGraph",
+        "narrative",
+        "answerAnchors",
+        "evidenceFactIds"
+      ],
+      "suggestions": 12
+    },
+    "remote": {
+      "configVersion": 2,
+      "mode": "remote",
+      "outboundFields": [
+        "title",
+        "surface",
+        "metadata",
+        "eyes",
+        "hints",
+        "factTypes"
+      ],
+      "outboundContainsSolution": false,
+      "degradedCode": "REMOTE_HTTP_500",
+      "statusUnchanged": true
+    }
+  },
+  "reviewerChecks": {
+    "application": {
+      "applicationId": "rvapp_cf106c33cc274e60",
+      "reviewerId": "rvw_8c485b331f2344c0",
+      "status": "APPLIED",
+      "decision": "INVITED",
+      "invitationExpiresAt": "2026-12-04T07:46:20.981Z"
+    }
+  },
+  "serviceLogs": {
+    "admin-api": "E:/海龟/release/verification/v041-e2e-2026-12-01T07-46-20-275Z/admin-api.log",
+    "player-api": "in-process:http://127.0.0.1:50212",
+    "local-api": "in-process:http://127.0.0.1:50224"
+  },
+  "completedAt": "2026-12-01T07:46:22.245Z",
+  "status": "pass"
+}

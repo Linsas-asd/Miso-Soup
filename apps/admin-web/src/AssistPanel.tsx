@@ -88,8 +88,8 @@ export function AssistPanel({ puzzles, selectedId }: Props) {
     {error && <div className="message error" role="alert">{error}</div>}
     {notice && <div className="message success" role="status">{notice}</div>}
     <div className="form-grid">
-      <label>操作原因<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      <label>操作确认码<input type="password" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
+      <label>操作原因<input data-testid="assist-reason" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      <label>操作确认码<input data-testid="assist-confirmation" type="password" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
     </div>
 
     <div className="host-layout">
@@ -146,7 +146,7 @@ export function AssistPanel({ puzzles, selectedId }: Props) {
         <label>启用版本<dd>v{config?.activeVersion ?? "—"}（服务端当前启用）</dd></label>
       </div>
       <div className="inline-actions">
-        <button className="secondary small" disabled={busy || !target || !confirmation} onClick={() => void run(async () => { await adminApi.runAssist(target, reason, confirmation); setRuns(await adminApi.assistRuns(target)); }, `已生成辅审建议：${targetPuzzle?.title ?? target}。`)}>{busy ? "分析中…" : "运行辅审"}</button>
+        <button className="secondary small" data-testid="assist-run-button" disabled={busy || !target || !confirmation} onClick={() => void run(async () => { await adminApi.runAssist(target, reason, confirmation); setRuns(await adminApi.assistRuns(target)); }, `已生成辅审建议：${targetPuzzle?.title ?? target}。`)}>{busy ? "分析中…" : "运行辅审"}</button>
       </div>
       {runs.length === 0 && <div className="empty">该稿件还没有辅审记录。建议只作参考，不会改变审批或发布状态。</div>}
       {runs.slice(0, 3).map((entry) => <article className="assist-run" key={entry.id} data-testid={`assist-run-${entry.id}`}>

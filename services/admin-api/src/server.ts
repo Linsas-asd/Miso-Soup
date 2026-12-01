@@ -570,14 +570,13 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
 
   async function runAssistForPuzzle(input: {
     puzzle: PuzzlePackage;
-    version: number;
     configVersion?: number;
     actor: AdminIdentity;
     traceId: string;
     allowRemote: boolean;
   }): Promise<{ run: AssistRun; state: { document: ContentAssistDocument; secrets?: ContentAssistSecretsDocument } }> {
     const state = await assistConfigStore.read();
-    const config = resolveContentAssistConfig(state.document, input.version ?? input.configVersion);
+    const config = resolveContentAssistConfig(state.document, input.configVersion);
     if (!config) throw new ApiError(404, "ASSIST_VERSION_NOT_FOUND", "Content assist configuration version not found");
     if (!config.enabled) throw new ApiError(409, "ASSIST_VERSION_DISABLED", "Content assist configuration version is disabled");
     const apiKey = state.secrets?.entries.find((entry) => entry.version === config.version)?.apiKey;
@@ -762,7 +761,7 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
       const freshness = assignmentFreshness(assignment, document.puzzles.find((puzzle) => puzzle.id === assignment.puzzleId));
       if (freshness.stale) throw new ApiError(409, "ASSIGNMENT_STALE", "The assigned version is no longer current");
       // Reviewers never choose the model configuration; the administrator's active version applies.
-      const { run } = await runAssistForPuzzle({ puzzle: snapshot, version: snapshot.version, actor: reviewer, traceId, allowRemote: true });
+      const { run } = await runAssistForPuzzle({ puzzle: snapshot, actor: reviewer, traceId, allowRemote: true });
       return json(201, { data: run, traceId });
     }
 
@@ -946,6 +945,23 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
         const document = await repository.getKnowledgeBase();
         return json(200, { data: { puzzle: puzzleFor(document, route.id), record: document.records[route.id] ?? newKnowledgeRecord() }, traceId });
       }
+      if (route.kind === "reviewers") {
+        const reviewers = (await reviewerStore.list()).map(summarizeReviewer);
+        const applications = await readReviewerApplications(options.playerUsersFile ?? resolve(DEFAULT_PLAYER_USERS_PATH));
+        const assignments = await assignmentStore.list();
+        return json(200, { data: { reviewers, applications, assignments }, traceId });
+      }
+
+      if (route.kind === "assist-config" && method === "GET") {
+        const state = await assistConfigStore.read();
+        return json(200, { data: { document: publicContentAssist(state.document, state.secrets), resolved: resolveContentAssistConfig(state.document) ?? null }, traceId });
+      }
+
+      if (route.kind === "assist-runs") {
+        const puzzleId = url.searchParams.get("puzzleId") ?? undefined;
+        return json(200, { data: await assistRunStore.list(puzzleId), traceId });
+      }
+
 
       requireConfirmation(request);
       const body = await readJson(request);
@@ -1043,13 +1059,6 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
         const result = await testHostConnection(config, apiKey);
         await repository.appendAudit(audit(admin, { type: "host-config", id: `host_v${config.version}`, version: config.version }, "HOST_CONFIG_TEST", reason, traceId));
         return json(200, { data: { version: config.version, provider: config.provider, model: config.model, ...result }, traceId });
-      }
-
-      if (route.kind === "reviewers") {
-        const reviewers = (await reviewerStore.list()).map(summarizeReviewer);
-        const applications = await readReviewerApplications(options.playerUsersFile ?? resolve(DEFAULT_PLAYER_USERS_PATH));
-        const assignments = await assignmentStore.list();
-        return json(200, { data: { reviewers, applications, assignments }, traceId });
       }
 
       if (route.kind === "reviewer-invite") {
@@ -1195,11 +1204,6 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
         return json(200, { data: { assignment: withdrawn }, traceId });
       }
 
-      if (route.kind === "assist-config" && method === "GET") {
-        const state = await assistConfigStore.read();
-        return json(200, { data: { document: publicContentAssist(state.document, state.secrets), resolved: resolveContentAssistConfig(state.document) ?? null }, traceId });
-      }
-
       if (route.kind === "assist-config" && method === "POST") {
         const provider = String(body.provider ?? "");
         if (provider !== "local-heuristic" && provider !== "openai-compatible") throw new ApiError(400, "PROVIDER_INVALID", "provider must be local-heuristic or openai-compatible");
@@ -1258,17 +1262,12 @@ export function createAdminApi(options: CreateAdminApiOptions = {}): AdminApi {
         return json(200, { data: { version: config.version, provider: config.provider, model: config.model, ...result }, traceId });
       }
 
-      if (route.kind === "assist-runs") {
-        const puzzleId = url.searchParams.get("puzzleId") ?? undefined;
-        return json(200, { data: await assistRunStore.list(puzzleId), traceId });
-      }
-
       if (route.kind === "puzzle-assist") {
         const document = await repository.getKnowledgeBase();
         const puzzle = puzzleFor(document, route.id);
         const configVersion = body.configVersion === undefined ? undefined : Number(body.configVersion);
         if (configVersion !== undefined && !Number.isInteger(configVersion)) throw new ApiError(400, "VERSION_INVALID", "configVersion must be an integer");
-        const { run } = await runAssistForPuzzle({ puzzle, version: puzzle.version, ...(configVersion !== undefined ? { configVersion } : {}), actor: admin, traceId, allowRemote: true });
+        const { run } = await runAssistForPuzzle({ puzzle, ...(configVersion !== undefined ? { configVersion } : {}), actor: admin, traceId, allowRemote: true });
         return json(201, { data: run, traceId });
       }
 

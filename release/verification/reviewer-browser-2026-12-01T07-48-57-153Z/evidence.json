@@ -1,0 +1,90 @@
+{
+  "version": "0.4.1",
+  "startedAt": "2026-12-01T07:48:57.155Z",
+  "environment": {
+    "node": "v24.23.0",
+    "chromePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "platform": "win32"
+  },
+  "dataDirectory": "E:/海龟/release/admin-ui-test-data/reviewer-browser-2026-12-01T07-48-57-153Z",
+  "steps": [
+    {
+      "name": "管理员在独立管理网发放审查邀请",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:48:59.165Z",
+      "durationMs": 1005,
+      "detail": {
+        "reviewerId": "rvw_3dc8febceed54139",
+        "inviteCodeLength": 32
+      }
+    },
+    {
+      "name": "审查员在独立审查台激活邀请并登录",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:49:00.170Z",
+      "durationMs": 990,
+      "detail": {
+        "reviewerEmail": "reviewer.browser@example.test"
+      }
+    },
+    {
+      "name": "管理员分稿后审查员工作台出现待办并可读取版本内容",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:49:01.160Z",
+      "durationMs": 860,
+      "detail": {
+        "taskVisible": true
+      }
+    },
+    {
+      "name": "审查员生成辅审建议并提交退修结论",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:49:02.020Z",
+      "durationMs": 387,
+      "detail": {
+        "puzzleStatus": "REVISION_REQUIRED"
+      }
+    },
+    {
+      "name": "管理员辅审页展示配置版本、运行建议与字段范围",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:49:02.407Z",
+      "durationMs": 249,
+      "detail": {
+        "activeVersion": 1
+      }
+    },
+    {
+      "name": "审查员页面不出现发布、下架或模型配置入口",
+      "status": "pass",
+      "startedAt": "2026-12-01T07:49:02.656Z",
+      "durationMs": 52,
+      "detail": {
+        "forbiddenChecked": 6
+      }
+    }
+  ],
+  "screenshots": [
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/01-invite-created.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/02-reviewer-activated.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/03-reviewer-signed-in.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/04-assignment-created.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/05-reviewer-detail.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/06-assist-suggestions.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/07-reviewer-revise.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/08-admin-assist-run.png",
+    "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/09-reviewer-boundaries.png"
+  ],
+  "browserErrors": [],
+  "browserConsole": [
+    "admin: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "reviewer: Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "serviceLogs": {
+    "admin-api": "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/admin-api.log",
+    "admin-web": "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/admin-web.log",
+    "reviewer-web": "E:/海龟/release/verification/reviewer-browser-2026-12-01T07-48-57-153Z/reviewer-web.log"
+  },
+  "completedAt": "2026-12-01T07:49:02.709Z",
+  "status": "pass"
+}

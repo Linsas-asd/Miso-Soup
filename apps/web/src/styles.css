@@ -582,3 +582,10 @@ html { font-size: calc(16px * var(--font-scale, 1)); }
 @keyframes solution-glow { 0% { box-shadow: 0 0 0 rgba(217, 196, 140, 0); } 35% { box-shadow: 0 0 42px rgba(217, 196, 140, .18); } 100% { box-shadow: 0 0 0 rgba(217, 196, 140, 0); } }
 .reduce-motion .stage-banner, .reduce-motion .reveal-page, .reduce-motion .solution-card { animation: none !important; }
 @media (max-width: 720px) { .stage-banner { top: auto; bottom: 16px; font-size: 12px; } }
+
+/* V0.4.1 审查员申请（仅账户弹窗内） */
+.reviewer-application { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(214, 181, 118, .22); }
+.reviewer-status { margin: 8px 0 10px; color: var(--ink-muted, #b9a992); font-size: 13px; line-height: 1.7; }
+.reviewer-form { display: grid; gap: 14px; margin-top: 12px; }
+.reviewer-form label { display: grid; gap: 8px; font-size: 13px; }
+.reviewer-form textarea, .reviewer-form input { width: 100%; padding: 10px 12px; color: inherit; background: rgba(0, 0, 0, .18); border: 1px solid rgba(214, 181, 118, .28); border-radius: 8px; font: inherit; }

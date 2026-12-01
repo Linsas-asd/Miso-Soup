@@ -221,12 +221,12 @@ export function App() {
 
               <form className="stack decision-form" onSubmit={submitDecision} data-testid="decision-form">
                 <h3>提交审查结论</h3>
-                <label>结论<select value={decision} onChange={(event) => setDecision(event.target.value as typeof decision)}><option value="PASS">通过（进入真实规则试玩）</option><option value="REVISE">退回修订</option><option value="REJECT">拒绝</option></select></label>
+                <label>结论<select data-testid="decision-select" value={decision} onChange={(event) => setDecision(event.target.value as typeof decision)}><option value="PASS">通过（进入真实规则试玩）</option><option value="REVISE">退回修订</option><option value="REJECT">拒绝</option></select></label>
                 <div className="score-grid">{Object.entries(REVIEW_MAXIMUMS).map(([key, maximum]) => <label key={key}>{scoreNames[key as keyof ReviewScores]} / {maximum}<input type="number" min={0} max={maximum} value={scores[key as keyof ReviewScores]} onChange={(event) => setScores({ ...scores, [key]: Number(event.target.value) })} /></label>)}</div>
                 <strong>总分：{total(scores)} / 100（通过需 ≥80 且合规 ≥8 并勾选合规通过）</strong>
                 <label className="check-line"><input type="checkbox" checked={compliancePassed} onChange={(event) => setCompliancePassed(event.target.checked)} />合规审核通过</label>
-                <label>审查意见（至少 10 字，将写入审计）<textarea required rows={5} value={opinion} onChange={(event) => setOpinion(event.target.value)} placeholder="指出具体问题与修改方向；通过时说明可推理路径是否成立。" /></label>
-                <button className="primary" disabled={busy || opinion.trim().length < 10}>{busy ? "提交中…" : "提交结论"}</button>
+                <label>审查意见（至少 10 字，将写入审计）<textarea data-testid="opinion" required rows={5} value={opinion} onChange={(event) => setOpinion(event.target.value)} placeholder="指出具体问题与修改方向；通过时说明可推理路径是否成立。" /></label>
+                <button className="primary" data-testid="decision-submit" disabled={busy || opinion.trim().length < 10}>{busy ? "提交中…" : "提交结论"}</button>
                 <p className="fine-print">结论只对 v{detail.assignment.puzzleVersion} 生效；稿件一旦保存新版本，本结论自动失效。</p>
               </form>
             </>}

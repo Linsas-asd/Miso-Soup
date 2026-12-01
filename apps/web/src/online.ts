@@ -2,6 +2,12 @@ import type { PublicPuzzle } from "../../../packages/domain/src/types.ts";
 
 export interface PlayerProfile { id: string; email: string; nickname: string; verified: boolean; }
 export interface OnlinePuzzle { id: string; version: number; title: string; surface: string; metadata: PublicPuzzle["metadata"]; }
+export interface ReviewerApplicationView {
+  application: { id: string; status: "APPLIED" | "INVITED" | "REJECTED"; statement: string; availability: string; createdAt: string; updatedAt: string } | null;
+  decision: { status: "INVITED" | "REJECTED"; at: string; note: string } | null;
+  invitationExpiresAt?: string;
+  note?: string;
+}
 
 const base = import.meta.env.VITE_PLAYER_API_URL || "http://127.0.0.1:4100";
 
@@ -41,6 +47,10 @@ export class PlayerOnlineClient {
   async notes(puzzleId: string, content: string): Promise<void> { await request("/api/notes", "PUT", { puzzleId, content }, this.token); }
   async publishedPuzzles(): Promise<OnlinePuzzle[]> { return request("/api/published-puzzles"); }
   async stats(): Promise<Record<string, unknown>> { return request("/api/stats", "GET", undefined, this.token); }
+  async reviewerApplication(): Promise<ReviewerApplicationView> { return request("/api/reviewer/application", "GET", undefined, this.token); }
+  async applyReviewer(statement: string, availability: string): Promise<{ application: ReviewerApplicationView["application"] }> {
+    return request("/api/reviewer/application", "POST", { statement, availability }, this.token);
+  }
 }
 
 export function extractVerificationToken(value: string): string {
