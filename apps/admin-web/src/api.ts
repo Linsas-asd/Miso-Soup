@@ -5,6 +5,8 @@ import {
   type AdminIdentity,
   type AdminUser,
 } from "../../../packages/admin-contracts/src/index.ts";
+import type { KnowledgeBaseDocument, PlaytestTranscriptItem, ReviewScores, TopicIdea } from "../../../packages/domain/src/knowledge.ts";
+import type { StoredKnowledgeRecord } from "../../../services/admin-api/src/repository.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 
 const API_URL = (import.meta.env.VITE_ADMIN_API_URL || DEFAULT_ADMIN_API_ORIGIN).replace(/\/$/, "");
@@ -67,6 +69,8 @@ function post(path: string, body: unknown, confirmation?: string): Promise<unkno
   });
 }
 
+export type { KnowledgeBaseDocument, PlaytestTranscriptItem, ReviewScores, StoredKnowledgeRecord, TopicIdea };
+
 export const adminApi = {
   login: (email: string, password: string) => call<{ token: string; expiresAt: string; admin: AdminIdentity }>("/api/admin/login", {
     method: "POST",
@@ -75,9 +79,14 @@ export const adminApi = {
   me: () => call<{ admin: AdminIdentity }>("/api/admin/me"),
   logout: () => post("/api/admin/logout", {}),
   puzzles: () => call<PuzzlePackage[]>("/api/admin/puzzles"),
+  puzzle: (id: string) => call<{ puzzle: PuzzlePackage; record: StoredKnowledgeRecord }>(`/api/admin/puzzles/${encodeURIComponent(id)}`),
+  ideas: () => call<TopicIdea[]>("/api/admin/ideas"),
   audit: () => call<AdminAuditEntry[]>("/api/admin/audit?limit=100"),
   users: () => call<AdminUser[]>("/api/admin/users"),
   createDraft: (puzzle: unknown, reason: string, confirmation: string) => post("/api/admin/puzzles", { puzzle, reason }, confirmation),
-  transition: (id: string, action: "submit" | "approve" | "publish" | "deprecate", reason: string, confirmation: string) =>
-    post(`/api/admin/puzzles/${encodeURIComponent(id)}/${action}`, { reason }, confirmation),
+  saveDraft: (id: string, puzzle: unknown, reason: string, confirmation: string) => call(`/api/admin/puzzles/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ puzzle, reason }), headers: { "X-Admin-Confirmation": confirmation } }),
+  createIdea: (idea: unknown, reason: string, confirmation: string) => post("/api/admin/ideas", { idea, reason }, confirmation),
+  decideIdea: (id: string, decision: "APPROVED" | "REJECTED", reason: string, confirmation: string) => post(`/api/admin/ideas/${encodeURIComponent(id)}/decision`, { decision, reason }, confirmation),
+  transition: (id: string, action: "auto-check" | "human-review" | "playtest" | "approve" | "publish" | "deprecate" | "rollback", reason: string, confirmation: string, payload: Record<string, unknown> = {}) =>
+    post(`/api/admin/puzzles/${encodeURIComponent(id)}/${action}`, { ...payload, reason }, confirmation),
 };

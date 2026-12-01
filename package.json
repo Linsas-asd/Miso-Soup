@@ -1,6 +1,6 @@
 {
   "name": "turtle-soup-desktop",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "main": "dist/desktop/main.mjs",
@@ -15,7 +15,8 @@
     "dev:player-api": "node --env-file-if-exists=services/player-api/.env services/player-api/src/server.ts",
     "dev:admin-api": "node --env-file-if-exists=services/admin-api/.env services/admin-api/src/server.ts",
     "dev:admin-web": "vite --config apps/admin-web/vite.config.ts",
-    "build": "npm run assets && vite build --config apps/web/vite.config.ts && vite build --config apps/admin-web/vite.config.ts",
+    "catalog": "node scripts/generate-published-catalog.ts",
+    "build": "npm run catalog && npm run assets && vite build --config apps/web/vite.config.ts && vite build --config apps/admin-web/vite.config.ts",
     "build:desktop": "npm run build && esbuild apps/desktop/main.ts --bundle --platform=node --format=esm --target=node24 --external:electron --outfile=dist/desktop/main.mjs && esbuild apps/desktop/preload.ts --bundle --platform=node --format=cjs --target=node24 --external:electron --outfile=dist/desktop/preload.cjs",
     "start:desktop": "electron dist/desktop/main.mjs",
     "dist:win": "npm run build:desktop && electron-builder --win portable nsis --x64",
@@ -25,6 +26,7 @@
     "admin:test": "node --test services/admin-api/test/*.test.ts",
     "test": "npm run core:test && npm run api:test && npm run player:test && npm run admin:test",
     "migrate:puzzles": "node scripts/migrate-puzzles.ts",
+    "verify:admin": "node scripts/verify-admin-workflow.mjs",
     "verify:desktop": "node scripts/verify-desktop.mjs",
     "verify:nsis": "node scripts/verify-nsis.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
@@ -41,6 +43,7 @@
     "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
+    "playwright-core": "^1.56.1",
     "typescript": "5.9.3",
     "vite": "8.4.0"
   },
@@ -54,6 +57,7 @@
     "files": [
       "dist/desktop/**/*",
       "dist/web/**/*",
+      "data/admin/**/*",
       "package.json"
     ],
     "extraFiles": [

@@ -83,5 +83,7 @@ export type PuzzleCatalogItem = PublicPuzzle;
 
 export interface PuzzleCatalog {
   schemaVersion: 1;
+  catalogVersion: string;
   puzzles: PuzzleCatalogItem[];
+  catalogHash: string;
 }

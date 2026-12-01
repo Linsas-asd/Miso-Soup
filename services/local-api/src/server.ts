@@ -13,6 +13,7 @@ import type { CommandRepository, GameCommand, GameRepository, GameState, PublicG
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 import { builtInPuzzles } from "./builtin-puzzles.ts";
 import { CatalogHostStrategy } from "./catalog-host.ts";
+import type { PlayableCatalogSource } from "./published-catalog.ts";
 
 const LOCAL_PLAYER_ID = "local_player";
 const MAX_BODY_BYTES = 32 * 1024;
@@ -32,6 +33,7 @@ export interface LocalApiOptions {
   webOrigin?: string;
   isOriginAllowed?: (origin: string) => boolean;
   puzzles?: readonly PuzzlePackage[];
+  catalog?: PlayableCatalogSource;
   games?: GameRepository;
   commands?: CommandRepository;
   webRoot?: string;
@@ -132,12 +134,35 @@ async function serveFile(webRoot: string, pathname: string): Promise<Response> {
 }
 
 export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
-  const puzzles = structuredClone(options.puzzles ?? builtInPuzzles);
-  const puzzleMap = new Map(puzzles.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle]));
+  const fallbackPuzzles = structuredClone(options.puzzles ?? builtInPuzzles);
+  let puzzles = fallbackPuzzles;
+  let publicPuzzles = puzzles.map((puzzle) => publicPuzzle(puzzle));
+  let puzzleMap = new Map(puzzles.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle]));
+  let catalogState: { status: string; message?: string; catalogVersion?: string; catalogHash?: string } = { status: options.catalog ? "unavailable" : "builtin" };
+  let refreshQueue: Promise<void> = Promise.resolve();
   const games = options.games ?? new MemoryGameRepository();
   const commands = options.commands ?? new MemoryCommandRepository();
-  const kernel = new RuleKernel(new Map(puzzles.map((puzzle) => [puzzle.id, puzzle])), new CatalogHostStrategy(puzzles), games, commands, { questionValidator: new PolicyQuestionValidator() });
   const webOrigin = options.webOrigin ?? "http://127.0.0.1:5173";
+  let kernel = createKernel(puzzles);
+
+  function createKernel(candidates: readonly PuzzlePackage[]): RuleKernel {
+    return new RuleKernel(new Map(candidates.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle])), new CatalogHostStrategy(candidates), games, commands, { questionValidator: new PolicyQuestionValidator() });
+  }
+
+  async function refreshCatalog(): Promise<void> {
+    if (!options.catalog) return;
+    const operation = refreshQueue.then(async () => {
+      const loaded = await options.catalog?.load(fallbackPuzzles);
+      if (!loaded) return;
+      puzzles = loaded.puzzles;
+      publicPuzzles = loaded.publicPuzzles;
+      puzzleMap = new Map(puzzles.map((puzzle) => [`${puzzle.id}:${puzzle.version}`, puzzle]));
+      kernel = createKernel(puzzles);
+      catalogState = { status: loaded.status, ...(loaded.message ? { message: loaded.message } : {}), catalogVersion: loaded.catalog.catalogVersion, catalogHash: loaded.catalog.catalogHash };
+    });
+    refreshQueue = operation.catch(() => undefined);
+    await operation;
+  }
 
   const handler = async (request: IncomingMessage): Promise<Response> => {
     const traceId = randomUUID();
@@ -151,6 +176,8 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
         return serveFile(options.webRoot, url.pathname);
       }
 
+      await refreshCatalog();
+      if (request.method === "GET" && url.pathname === "/api/catalog-status") return jsonResponse(200, { data: { ...catalogState, puzzleCount: publicPuzzles.length }, traceId });
       if (request.method === "GET" && url.pathname === "/api/health") return jsonResponse(200, { data: { status: "ok", mode: options.mode ?? "local-demo", storage: await options.storage?.health() }, traceId });
       if (request.method === "POST" && url.pathname === "/api/storage/maintenance") {
         if (!options.storage) throw new DomainError("STORAGE_UNAVAILABLE", "当前模式不支持存档维护", { status: 404 });
@@ -160,15 +187,17 @@ export function createLocalApi(options: LocalApiOptions = {}): LocalApi {
         else throw new DomainError("MAINTENANCE_INVALID", "无效的存档维护操作");
         return jsonResponse(200, { data: { ok: true }, traceId });
       }
-      if (request.method === "GET" && url.pathname === "/api/puzzles") return jsonResponse(200, { data: puzzles.map(publicPuzzle), traceId });
+      if (request.method === "GET" && url.pathname === "/api/puzzles") return jsonResponse(200, { data: publicPuzzles, traceId });
       if (request.method === "POST" && url.pathname === "/api/games") {
         const body = await readJson(request);
-        const puzzle = puzzles.find((candidate) => candidate.id === body.puzzleId);
-        if (!puzzle) throw new DomainError("PUZZLE_NOT_FOUND", "Puzzle not found");
+        const publicPuzzle = publicPuzzles.find((candidate) => candidate.id === body.puzzleId && (body.puzzleVersion === undefined || candidate.version === body.puzzleVersion));
+        if (!publicPuzzle) throw new DomainError("PUZZLE_NOT_PUBLISHED", "Puzzle or requested version is not published");
+        const puzzle = puzzleMap.get(`${publicPuzzle.id}:${publicPuzzle.version}`);
+        if (!puzzle) throw new DomainError("PUZZLE_VERSION_UNAVAILABLE", "Pinned puzzle version is unavailable");
         if (typeof body.displayName !== "string" || !body.displayName.trim() || body.displayName.length > 40) throw new DomainError("DISPLAY_NAME_INVALID", "Display name must contain 1–40 characters");
         const gameId = randomUUID();
         const state = await kernel.createGame({ gameId, ownerId: LOCAL_PLAYER_ID, puzzle, playMode: "SOLO", hostKind: "AI", hostPlayerId: LOCAL_PLAYER_ID, hostDisplayName: body.displayName.trim(), now: new Date().toISOString() });
-        return jsonResponse(201, { data: { state, puzzle: publicPuzzle(puzzle) }, traceId });
+        return jsonResponse(201, { data: { state, puzzle: publicPuzzle }, traceId });
       }
       const match = /^\/api\/games\/([a-f0-9-]{36})(?:\/(commands|reveal))?$/.exec(url.pathname);
       if (!match || !match[1]) throw new DomainError("NOT_FOUND", "Endpoint not found", { status: 404 });

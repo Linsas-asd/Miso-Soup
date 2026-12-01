@@ -1,0 +1,241 @@
+{
+  "version": "0.3.2",
+  "startedAt": "2026-12-01T01:52:21.808Z",
+  "environment": {
+    "node": "v24.23.0",
+    "chromePath": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "platform": "win32"
+  },
+  "dataDirectory": "E:/海龟/release/admin-ui-test-data/v032-2026-12-01T01-52-21-805Z",
+  "steps": [
+    {
+      "name": "管理端加载与空状态",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:23.714Z",
+      "durationMs": 102
+    },
+    {
+      "name": "错误凭据与键盘登录",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:23.816Z",
+      "durationMs": 363
+    },
+    {
+      "name": "题材简投：错误确认码、空状态与成功创建",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:24.179Z",
+      "durationMs": 335
+    },
+    {
+      "name": "批准简投并生成完整草稿",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:24.514Z",
+      "durationMs": 313
+    },
+    {
+      "name": "载入完整汤稿并编辑 8 个结构化内容区",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:24.827Z",
+      "durationMs": 7449
+    },
+    {
+      "name": "离开后重新打开，验证数据持久化",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:32.276Z",
+      "durationMs": 303
+    },
+    {
+      "name": "普通预览与完整审核视图隔离",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:32.579Z",
+      "durationMs": 174,
+      "detail": {
+        "publicPreviewLength": 190,
+        "privateReviewLength": 360
+      }
+    },
+    {
+      "name": "自动检查通过并进入人工审核",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:32.753Z",
+      "durationMs": 442
+    },
+    {
+      "name": "人工退修、Escape 关闭弹窗与键盘确认",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:33.195Z",
+      "durationMs": 790
+    },
+    {
+      "name": "退修后编辑保存为 v3，旧证据失效",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:33.985Z",
+      "durationMs": 400
+    },
+    {
+      "name": "v3 自动检查、人工审核与真实规则试玩",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:34.385Z",
+      "durationMs": 1319
+    },
+    {
+      "name": "批准并发布到隔离公开目录",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:52:35.704Z",
+      "durationMs": 30695
+    },
+    {
+      "name": "服务重启后恢复并检查玩家公开目录",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:53:06.399Z",
+      "durationMs": 1566,
+      "detail": {
+        "puzzleId": "puz_790bd543c14e4242_b680b1",
+        "publishedVersion": 3
+      }
+    },
+    {
+      "name": "固定版本新局、隐藏事实隔离与旧局完成",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:53:07.965Z",
+      "durationMs": 77
+    },
+    {
+      "name": "下架后新局不可选、旧局仍可完成",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:53:08.042Z",
+      "durationMs": 462
+    },
+    {
+      "name": "回滚到曾发布版本并确认玩家目录读取",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:53:08.504Z",
+      "durationMs": 433
+    },
+    {
+      "name": "审计轨迹与私有内容隔离",
+      "status": "pass",
+      "startedAt": "2026-12-01T01:53:08.937Z",
+      "durationMs": 205,
+      "detail": {
+        "auditLines": 13
+      }
+    }
+  ],
+  "screenshots": [
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/01-login.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/02-login-error.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/03-login-success.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/04-confirmation-error.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/05-idea-created.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/06-draft-created.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/07-step-1-content.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/08-step-2-narrative.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/09-step-3-factgraph.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/10-step-4-eyes.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/11-step-5-policies.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/12-step-6-tests.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/13-step-7-rights.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/14-step-8-json.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/15-saved-v2.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/16-reopened-v2.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/17-preview-vs-review.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/18-auto-check-pass.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/19-revision-required.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/20-stale-evidence-v3.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/21-rule-playtest-recorded.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/22-published.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/23-restart-recovery.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/24-deprecated.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/25-rolled-back.png",
+    "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/26-audit-trail.png"
+  ],
+  "browserConsole": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "browserErrors": [],
+  "apiErrors": [
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/login",
+      "body": "{\"error\":{\"code\":\"LOGIN_FAILED\",\"message\":\"Invalid administrator credentials\"},\"traceId\":\"bdc6ef97-2859-42de-b56f-6a8f14fb031c\"}"
+    },
+    {
+      "status": 403,
+      "url": "http://127.0.0.1:62418/api/admin/ideas",
+      "body": "{\"error\":{\"code\":\"CONFIRMATION_INVALID\",\"message\":\"X-Admin-Confirmation must exactly match the deployment configuration\"},\"traceId\":\"f0fa5c33-72a0-40ac-a8cd-08581be0a3ad\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/me",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"1d47f9a3-47b5-4f24-972f-f41e2dea55ed\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/ideas",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"af0a4ce4-85eb-495f-ba7b-0182cc6fef2b\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/audit?limit=100",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"55fb6d57-e758-4cd6-8733-75ef5f35f11d\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/puzzles",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"8cd0dd9d-da20-45bf-9d63-f54d42886e10\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/users",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"5036ada8-0527-4ef0-b81a-abe708d3f189\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/me",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"ee93c5ce-df05-4d35-94c1-4466e672d6a8\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/puzzles",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"84ef8bcd-b3af-4e0d-b597-d734eff92068\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/ideas",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"94ad77e3-dfc9-4bae-8af1-20a8a4bed3d3\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/audit?limit=100",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"e83232ee-d52a-46d0-8ed1-be64366b710e\"}"
+    },
+    {
+      "status": 401,
+      "url": "http://127.0.0.1:62418/api/admin/users",
+      "body": "{\"error\":{\"code\":\"UNAUTHENTICATED\",\"message\":\"Administrator session is invalid or expired\"},\"traceId\":\"fa6789de-d129-499d-9cc7-c7b734efdbe6\"}"
+    }
+  ],
+  "serviceLogs": {
+    "admin-api": "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/admin-api.log",
+    "admin-web": "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/admin-web.log"
+  },
+  "playerVerification": {
+    "pinnedGameId": "51abfd71-0663-4e5b-a354-ee2db98f72b5",
+    "pinnedVersion": 3
+  },
+  "completedAt": "2026-12-01T01:53:09.142Z",
+  "status": "pass"
+}

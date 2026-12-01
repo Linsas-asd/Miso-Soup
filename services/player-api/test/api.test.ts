@@ -11,7 +11,7 @@ import { JsonPlayerStore, MemoryPlayerStore } from "../src/store.ts";
 import { hashPassword, verifyPassword } from "../src/password.ts";
 import { HttpEmailProvider, SmtpEmailProvider } from "../src/email.ts";
 import { FilePublishedPuzzleSource } from "../src/catalog.ts";
-import { publicPuzzle, samplePuzzle } from "../../../packages/domain/src/index.ts";
+import { createPublishedPuzzleCatalog, publicPuzzle, samplePuzzle } from "../../../packages/domain/src/index.ts";
 
 const PASSWORD = "correct horse battery staple";
 const NEW_PASSWORD = "a completely new password";
@@ -338,25 +338,41 @@ test("file catalog strictly parses schemaVersion=1 and exposes only PublicPuzzle
   const source = new FilePublishedPuzzleSource(file);
   assert.deepEqual(await source.load(), []);
   const published = publicPuzzle({ ...samplePuzzle, id: "puz_ok", version: 2, title: "Published" });
+  const document = createPublishedPuzzleCatalog([published], "2026-11-30T00:00:00.000Z");
   const unsafe = { ...published, solution: "SECRET SOLUTION", factGraph: { secret: true }, hidden: "do not expose", metadata: { ...published.metadata, hidden: "do not expose" } };
-  await writeFile(file, JSON.stringify({ schemaVersion: 1, puzzles: [unsafe] }));
+  await writeFile(file, JSON.stringify({ ...document, puzzles: [unsafe] }));
   assert.deepEqual(await source.load(), [published]);
 
-  for (const document of [
+  for (const invalid of [
     [],
-    { schemaVersion: 2, puzzles: [published] },
-    { schemaVersion: 1, puzzles: [{ ...published, status: "DRAFT" }] },
-    { schemaVersion: 1, puzzles: [{ ...published, metadata: { ...published.metadata, difficulty: "unknown" } }] },
+    { ...document, schemaVersion: 2 },
+    { ...document, puzzles: [{ ...published, status: "DRAFT" }] },
+    { ...document, puzzles: [{ ...published, metadata: { ...published.metadata, difficulty: "unknown" } }] },
   ]) {
-    await writeFile(file, JSON.stringify(document));
-    await assert.rejects(source.load(), /Invalid published puzzle document/);
+    await writeFile(file, JSON.stringify(invalid));
+    await assert.rejects(new FilePublishedPuzzleSource(file).load(), /Invalid published puzzle document/);
   }
   await writeFile(file, "not json");
-  const h = await Harness.create({ puzzles: source });
+  const h = await Harness.create({ puzzles: new FilePublishedPuzzleSource(file) });
   t.after(() => h.close());
   const response = await h.request("/api/published-puzzles");
   assert.equal(response.status, 500);
   assert.equal(response.body.error?.code, "PUBLISHED_PUZZLES_INVALID");
+});
+
+test("player catalog keeps the last valid disk snapshot when publication disappears", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "player-catalog-cache-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, "published-puzzles.json");
+  const cache = join(directory, "player/catalog-cache.json");
+  const published = publicPuzzle(samplePuzzle);
+  await writeFile(file, JSON.stringify(createPublishedPuzzleCatalog([published], "2026-11-30T00:00:00.000Z")));
+  assert.equal((await new FilePublishedPuzzleSource(file, cache).load()).length, 1);
+  await writeFile(file, "broken");
+  const restored = await new FilePublishedPuzzleSource(file, cache).loadWithStatus();
+  assert.equal(restored.status, "cached");
+  assert.equal(restored.puzzles[0]?.id, samplePuzzle.id);
+  assert.equal(restored.catalogHash?.length, 64);
 });
 
 test("standalone entry fails without secret and serves health on configured loopback port", { timeout: 15_000 }, async (t) => {
@@ -370,7 +386,7 @@ test("standalone entry fails without secret and serves health on configured loop
   assert.equal(code, 1);
   assert.match(stderr, /PLAYER_SESSION_SECRET is required/);
 
-  const child = spawn(process.execPath, ["services/player-api/src/server.ts"], { cwd: process.cwd(), env: { ...env, PLAYER_SESSION_SECRET: SECRET, PLAYER_API_PORT: "0", PLAYER_API_HOST: "127.0.0.1", PLAYER_PUZZLES_FILE: join(dataDir, "missing.json") }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, ["services/player-api/src/server.ts"], { cwd: process.cwd(), env: { ...env, PLAYER_SESSION_SECRET: SECRET, PLAYER_API_PORT: "0", PLAYER_API_HOST: "127.0.0.1", PUZZLE_PUBLISHED_CATALOG_PATH: join(dataDir, "missing.json") }, stdio: ["ignore", "pipe", "pipe"] });
   t.after(async () => { if (child.exitCode === null) { child.kill("SIGTERM"); await new Promise<void>((resolve) => child.once("exit", () => resolve())); } await rm(dataDir, { recursive: true, force: true }); });
   const port = await new Promise<number>((resolve, reject) => {
     let output = "";

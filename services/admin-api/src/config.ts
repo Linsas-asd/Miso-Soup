@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { loadPuzzleStorageConfig } from "../../../packages/domain/src/index.ts";
 import { DEFAULT_ADMIN_WEB_ORIGIN, type AdminConfig } from "../../../packages/admin-contracts/src/index.ts";
 import { decodeAdminPasswordHash, hasStrongAdminSecret } from "./auth.ts";
 
@@ -61,7 +62,7 @@ export function loadAdminConfig(env: Environment = process.env, cwd = process.cw
   const actionConfirmation = secret(env, "ADMIN_ACTION_CONFIRMATION");
   assertArgon2idHash(passwordHash);
   const host = env.ADMIN_API_HOST?.trim() || "127.0.0.1";
-  const playerDataDir = env.PLAYER_DATA_DIR?.trim() || resolve(cwd, "data", "player");
+  const storage = loadPuzzleStorageConfig(env, cwd);
   return {
     host,
     port: port(env.ADMIN_API_PORT),
@@ -72,6 +73,7 @@ export function loadAdminConfig(env: Environment = process.env, cwd = process.cw
     dataDir: resolve(cwd, env.ADMIN_DATA_DIR?.trim() || "data/admin"),
     playerUsersFile: env.PLAYER_USERS_FILE?.trim()
       ? resolve(cwd, env.PLAYER_USERS_FILE.trim())
-      : resolve(playerDataDir, "players.json"),
+      : resolve(storage.playerStorePath, "players.json"),
+    ...storage,
   };
 }

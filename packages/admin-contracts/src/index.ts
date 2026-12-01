@@ -1,4 +1,5 @@
 import type { PuzzlePackage, PuzzleStatus } from "../../domain/src/types.ts";
+import type { PublishedPuzzleCatalog } from "../../domain/src/published-puzzles.ts";
 
 export const ADMIN_API_PREFIX = "/api/admin";
 export const ADMIN_AUDIENCE = "admin-api" as const;
@@ -15,6 +16,10 @@ export interface AdminConfig {
   webOrigins: readonly string[];
   dataDir: string;
   playerUsersFile: string;
+  publishedCatalogPath: string;
+  privateStorePath: string;
+  playerStorePath: string;
+  catalogVersion?: string;
 }
 
 export interface AdminIdentity {
@@ -32,16 +37,24 @@ export interface AdminSession {
 
 export type AdminAuditAction =
   | "CREATE_DRAFT"
+  | "SAVE_DRAFT"
   | "SUBMIT_PUZZLE"
+  | "AUTO_CHECK_PUZZLE"
+  | "HUMAN_REVIEW_PUZZLE"
+  | "PLAYTEST_PUZZLE"
   | "APPROVE_PUZZLE"
   | "PUBLISH_PUZZLE"
-  | "DEPRECATE_PUZZLE";
+  | "DEPRECATE_PUZZLE"
+  | "ROLLBACK_PUZZLE"
+  | "CREATE_IDEA"
+  | "APPROVE_IDEA"
+  | "REJECT_IDEA";
 
 export interface AdminAuditEntry {
   id: string;
   actor: AdminIdentity;
   at: string;
-  object: { type: "puzzle"; id: string; version: number };
+  object: { type: "puzzle"; id: string; version: number } | { type: "idea"; id: string; version: 1 };
   action: AdminAuditAction;
   reason: string;
   traceId: string;
@@ -68,9 +81,6 @@ export interface AdminErrorBody {
   traceId: string;
 }
 
-export interface PublishedPuzzleFile {
-  schemaVersion: 1;
-  puzzles: ReturnType<typeof import("../../domain/src/puzzle-schema.ts").publicPuzzle>[];
-}
+export type PublishedPuzzleFile = PublishedPuzzleCatalog;
 
 export type { PuzzlePackage };

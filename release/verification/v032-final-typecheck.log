@@ -1,0 +1,5 @@
+v24.23.0
+
+> turtle-soup-desktop@0.3.2 typecheck
+> tsc -p tsconfig.json --noEmit
+

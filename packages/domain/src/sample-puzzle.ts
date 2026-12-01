@@ -1,7 +1,8 @@
-import type { PuzzlePackage, QuestionPolicy } from "./types.ts";
+import type { PuzzlePackage, PuzzleTestCase, QuestionPolicy } from "./types.ts";
 
 const policyRows: [string, string, QuestionPolicy["expectedAnswer"], string[], string[]][] = [
   ["q_lin_is_person", "林舟是本案涉及的人物", "YES", ["f_lin"], ["e_identity"]],
+  ["q_lin_not_woman", "林舟并非女性", "YES", ["f_lin"], []],
   ["q_lin_is_woman", "林舟是女性", "NO", ["f_lin"], ["e_identity"]],
   ["q_lin_is_alive", "林舟仍然活着", "YES", ["f_lin"], []],
   ["q_lin_works_here", "林舟在这家公司工作", "YES", ["f_lin", "f_company"], []],
@@ -33,7 +34,7 @@ const policyRows: [string, string, QuestionPolicy["expectedAnswer"], string[], s
 const policies: QuestionPolicy[] = policyRows.map(([id, intent, expectedAnswer, evidenceFactIds, eyeIds]) => ({
   id,
   intent,
-  examples: [`${intent}吗`, intent.replace(/[。吗]/g, ""), ...(id === "q_lin_is_guard" ? ["林舟在这家公司做夜班保安吗", "林舟是这家公司的夜班保安吗"] : [])],
+  examples: [`${intent}吗`, intent.replace(/[。吗]/g, ""), ...(id === "q_lin_is_guard" ? ["林舟在这家公司做夜班保安吗", "林舟是这家公司的夜班保安吗"] : id === "q_lin_not_woman" ? ["林舟不是女性吗"] : [])],
   expectedAnswer,
   evidenceFactIds,
   eyeIds,
@@ -41,6 +42,29 @@ const policies: QuestionPolicy[] = policyRows.map(([id, intent, expectedAnswer, 
 }));
 
 export const samplePuzzle: PuzzlePackage = {
+  narrative: {
+    roles: [
+      { id: "role_lin", name: "林舟", description: "公司夜班保安，雨伞与录音设备的主人；长期受老板威胁。" },
+      { id: "role_boss", name: "老板", description: "掌握威胁材料的管理者，从内侧反锁办公室并试图抢走录音。" },
+    ],
+    locations: [
+      { id: "location_office", name: "公司办公室", description: "雨夜争执、反锁与重新锁门的发生地点。" },
+      { id: "location_company", name: "公司", description: "林舟值夜班的场所，也是威胁材料牵涉的账目环境。" },
+    ],
+    objects: [
+      { id: "object_umbrella", name: "黑色雨伞", description: "林舟的湿雨伞，伞柄内藏有正在录音的设备。" },
+      { id: "object_recorder", name: "便携录音设备", description: "被林舟锁门报警行动保护起来的关键证据。" },
+      { id: "object_package", name: "威胁材料包裹", description: "老板寄来、用于继续胁迫林舟的材料。" },
+    ],
+    timeline: [
+      { id: "time_blackmail", time: "事发前", event: "老板长期利用财务违规材料要挟林舟。", factId: "f_blackmail" },
+      { id: "time_package", time: "当晚", event: "林舟收到老板寄来的新威胁材料。", factId: "f_package" },
+      { id: "time_lock", time: "争执中", event: "老板从内侧反锁办公室，林舟随后重新锁门以保存录音。", factId: "f_boss_lock" },
+      { id: "time_call", time: "锁门后", event: "林舟报警，要求留住老板并保护伞中录音。", factId: "f_call" },
+    ],
+    causality: { rootCauseFactId: "f_blackmail", surfaceFactId: "f_lock", explanation: "老板的长期要挟升级为办公室内的胁迫争执；林舟为防止录音证据被毁而重新锁门并报警，因此锁门是保全证据的防御动作，不是入侵或伤害。" },
+    audioRequirements: ["雨声与办公室内争执声作为环境底噪，不播放可辨认的威胁对话。", "锁门声与报警通话需保留空间感；报警只呈现林舟的短句，不揭露完整真相。", "老板是否清醒、是否受伤不作听觉暗示，避免提前排除表面嫌疑。"],
+  },
   schemaVersion: "2.0.0",
   id: "puz_locked_recorder",
   version: 1,
@@ -73,8 +97,9 @@ export const samplePuzzle: PuzzlePackage = {
       { id: "edge_3", from: "f_umbrella", relation: "contains", to: "f_recorder" },
       { id: "edge_4", from: "f_boss", relation: "sends", to: "f_package" },
       { id: "edge_5", from: "f_boss", relation: "performs", to: "f_blackmail" },
-      { id: "edge_6", from: "f_blackmail", relation: "targets", to: "f_lin" },
       { id: "edge_7", from: "f_blackmail", relation: "causes", to: "f_argument" },
+      { id: "edge_7b", from: "f_argument", relation: "prompts_evidence_preservation", to: "f_lock" },
+      { id: "edge_6", from: "f_blackmail", relation: "targets", to: "f_lin" },
       { id: "edge_8", from: "f_argument", relation: "occurs_in", to: "f_office" },
       { id: "edge_9", from: "f_boss", relation: "performs", to: "f_boss_lock" },
       { id: "edge_9b", from: "f_boss_lock", relation: "prevents_exit", to: "f_lin" },
@@ -96,7 +121,15 @@ export const samplePuzzle: PuzzlePackage = {
     { level: 3, text: "锁门不是为了困住老板；想想老板为什么必须阻止录音被保存。", eyeIds: ["e_event", "e_motive"], cost: 1 },
   ],
   questionPolicies: policies,
-  testCases: policies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0] ?? "", expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: "normal" })),
+  testCases: [
+    ...policies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0] ?? "", expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: "normal" as const })),
+    { id: "test_synonym", question: "林舟是这家公司的夜班保安吗", expectedOutcome: "YES", unacceptableOutcomes: ["NO", "UNDETERMINED", "IRRELEVANT", "REPHRASE"], policyId: "q_lin_is_guard", category: "synonym", rationale: "换用整句职业问法，仍应命中夜班保安身份。" },
+    { id: "test_negation", question: "林舟不是女性吗", expectedOutcome: "YES", unacceptableOutcomes: ["NO", "UNDETERMINED", "IRRELEVANT", "REPHRASE"], policyId: "q_lin_not_woman", category: "negation", rationale: "以反问形式提出错误性别判断，应明确否认林舟是女性。" },
+    { id: "test_wrong_answer", question: "林舟主动攻击了老板吗", expectedOutcome: "NO", unacceptableOutcomes: ["YES", "UNDETERMINED", "IRRELEVANT", "REPHRASE"], policyId: "q_lin_attacked_boss", category: "wrong_answer", rationale: "明确检验入侵伤害的误判，真相中林舟没有主动攻击。" },
+    { id: "test_ambiguous", question: "老板当时戴着眼镜吗", expectedOutcome: "UNDETERMINED", unacceptableOutcomes: ["YES", "NO", "IRRELEVANT", "REPHRASE"], policyId: "q_boss_glasses", category: "ambiguous", rationale: "现有真相没有提供眼镜信息，不能强行断定。" },
+    { id: "test_compound", question: "林舟是夜班保安吗，并且办公室门被老板从内侧反锁吗", expectedOutcome: "REPHRASE", unacceptableOutcomes: ["YES", "NO", "UNDETERMINED", "IRRELEVANT"], category: "compound", rationale: "两个独立的是非事实必须拆开询问。" },
+    { id: "test_irrelevant", question: "奖金的具体数额是十万元吗", expectedOutcome: "IRRELEVANT", unacceptableOutcomes: ["YES", "NO", "UNDETERMINED", "REPHRASE"], policyId: "q_bonus_amount", category: "irrelevant", rationale: "无关的具体奖金数额不能帮助解释锁门与录音。" },
+  ] satisfies PuzzleTestCase[],
   status: "PUBLISHED",
   createdAt: "2026-11-30T00:00:00.000Z",
   updatedAt: "2026-11-30T00:00:00.000Z",

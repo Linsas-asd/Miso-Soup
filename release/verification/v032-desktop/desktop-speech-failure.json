@@ -1,0 +1,575 @@
+{
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "degradedAudio": false,
+  "speechFailure": true,
+  "startedAt": "2026-12-01T02:06:37.627Z",
+  "checks": [
+    {
+      "name": "packaged executable launched",
+      "passed": true
+    },
+    {
+      "name": "local API uses a dynamic loopback origin",
+      "passed": true,
+      "details": "http://127.0.0.1:61817"
+    },
+    {
+      "name": "speech backend failure is reproducible",
+      "passed": true
+    },
+    {
+      "name": "main menu is accessible",
+      "passed": true,
+      "details": [
+        "返回主菜单",
+        "播放背景音乐",
+        "设置",
+        "账户菜单",
+        "开始推理 →",
+        "继续上局",
+        "新手教学",
+        "独 单人推理 本地题库 · 规则主持 · 自动存档 已启用",
+        "多 多人联机 尚需房间服务与同步协议 尚未启用",
+        "在 在线 AI 主持 尚需模型适配与安全裁决 尚未启用",
+        "语 语音游玩 尚需语音识别适配 尚未启用",
+        "创 创意工坊 尚需 UGC 审核与版本管理 尚未启用"
+      ]
+    },
+    {
+      "name": "V0.3.2 menu label",
+      "passed": true
+    },
+    {
+      "name": "menu music starts on its first user gesture",
+      "passed": true
+    },
+    {
+      "name": "offline guest promise in account UI",
+      "passed": true
+    },
+    {
+      "name": "independent audio and speech controls",
+      "passed": true,
+      "details": [
+        "背景音乐28%",
+        "提示音效45%",
+        "旁白音量85%",
+        "语速1.0×",
+        "字号16px"
+      ]
+    },
+    {
+      "name": "audio setting persists to local storage",
+      "passed": true,
+      "details": 0.75
+    },
+    {
+      "name": "reduced stimulation suppresses effects and motion",
+      "passed": true
+    },
+    {
+      "name": "packaged offline audio assets",
+      "passed": true,
+      "details": [
+        {
+          "name": "ambient-rain.wav",
+          "ok": true,
+          "bytes": 441044
+        },
+        {
+          "name": "ui-click.wav",
+          "ok": true,
+          "bytes": 7100
+        },
+        {
+          "name": "answer-chime.wav",
+          "ok": true,
+          "bytes": 22094
+        },
+        {
+          "name": "reveal-theme.wav",
+          "ok": true,
+          "bytes": 352844
+        }
+      ]
+    },
+    {
+      "name": "packaged study panorama asset",
+      "passed": true,
+      "details": {
+        "ok": true,
+        "bytes": 2736577
+      }
+    },
+    {
+      "name": "packaged app reads the fifteen-puzzle shared publication catalog",
+      "passed": true,
+      "details": {
+        "status": "live",
+        "catalogVersion": "2026-11-30T00:00:00.000Z",
+        "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e",
+        "puzzleCount": 15
+      }
+    },
+    {
+      "name": "new V0.3.1 puzzle is visible in the player catalog",
+      "passed": true
+    },
+    {
+      "name": "player catalog has no private solution or graph",
+      "passed": true
+    },
+    {
+      "name": "new game opens on the independent reading page",
+      "passed": true
+    },
+    {
+      "name": "reading page exposes a stable full-length text box",
+      "passed": true,
+      "details": {
+        "progress": 89,
+        "length": 89,
+        "granularity": "segment",
+        "speaking": false,
+        "paused": false,
+        "fontSize": 36.72,
+        "degraded": "系统语音不可用，完整汤面已显示。仍可继续推理。",
+        "box": {
+          "width": 1120,
+          "height": 500
+        }
+      }
+    },
+    {
+      "name": "V2 reading text honors the font-size setting",
+      "passed": true,
+      "details": {
+        "initial": 36.72,
+        "enlarged": 45.9
+      }
+    },
+    {
+      "name": "V2 font size returns to its original scale",
+      "passed": true
+    },
+    {
+      "name": "speech failure reveals the complete surface without blocking entry",
+      "passed": true,
+      "details": {
+        "progress": 89,
+        "length": 89,
+        "granularity": "segment",
+        "speaking": false,
+        "paused": false,
+        "fontSize": 36.72,
+        "degraded": "系统语音不可用，完整汤面已显示。仍可继续推理。",
+        "box": {
+          "width": 1120,
+          "height": 500
+        }
+      }
+    },
+    {
+      "name": "skip enters the reasoning room without another question",
+      "passed": true
+    },
+    {
+      "name": "1440 desktop uses the V2 three-column study room",
+      "passed": true,
+      "details": {
+        "columnCount": 3,
+        "columnWidths": [
+          379.677,
+          596.635,
+          379.688
+        ],
+        "noOverlap": true,
+        "noHorizontalOverflow": true,
+        "surfaceScrollsIndependently": true,
+        "studyBackground": true,
+        "surfaceSource": "谜汤原创题库 · 原创",
+        "topbarHeight": 72
+      }
+    },
+    {
+      "name": "V2 columns follow the 28/44/28 proportion",
+      "passed": true,
+      "details": [
+        379.677,
+        596.635,
+        379.688
+      ]
+    },
+    {
+      "name": "surface panel shows the public puzzle source",
+      "passed": true,
+      "details": "谜汤原创题库 · 原创"
+    },
+    {
+      "name": "1920x1080 high-DPI room preserves columns and proportions",
+      "passed": true,
+      "details": {
+        "width": 1920,
+        "height": 1080,
+        "scale": 1.5,
+        "columns": 3,
+        "columnWidths": [
+          514.073,
+          807.844,
+          514.083
+        ],
+        "noOverlap": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "1280x720 high-DPI layout remains three-column without overflow",
+      "passed": true,
+      "details": {
+        "width": 1280,
+        "height": 720,
+        "scale": 1.5,
+        "noHorizontalOverflow": true,
+        "columns": 3
+      }
+    },
+    {
+      "name": "1080x720 drawer is a focused modal",
+      "passed": true,
+      "details": {
+        "dialog": true,
+        "modal": true,
+        "focusInside": true
+      }
+    },
+    {
+      "name": "1080x720 drawer sections do not overlap",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "clueScrolling": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "drawer Tab focus stays contained",
+      "passed": true
+    },
+    {
+      "name": "Escape closes drawer and restores trigger focus",
+      "passed": true
+    },
+    {
+      "name": "718x772 narrow drawer uses non-overlapping scrolling sections",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "clueScrolling": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "Chinese IME composition remains unsubmitted",
+      "passed": true
+    },
+    {
+      "name": "IME composition does not submit the question early",
+      "passed": true
+    },
+    {
+      "name": "formal answer 是",
+      "passed": true,
+      "details": {
+        "question": "老人夜间看不清吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 无法判断",
+      "passed": true,
+      "details": {
+        "question": "最后一盏灯是红色的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": true
+      }
+    },
+    {
+      "name": "formal answer 不重要",
+      "passed": true,
+      "details": {
+        "question": "当天正在下雨吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "formal answer 否",
+      "passed": true,
+      "details": {
+        "question": "老人是来借钱的吗",
+        "subtitleMatches": true,
+        "enteredWithKeyboard": false
+      }
+    },
+    {
+      "name": "718x772 populated clue drawer remains non-overlapping",
+      "passed": true,
+      "details": {
+        "display": "flex",
+        "noOverlap": true,
+        "clueScrolling": true,
+        "noHorizontalOverflow": true
+      }
+    },
+    {
+      "name": "history tab shows all four formal questions",
+      "passed": true
+    },
+    {
+      "name": "history replay does not add a question",
+      "passed": true
+    },
+    {
+      "name": "stopped narration button explicitly replays question and verdict",
+      "passed": true
+    },
+    {
+      "name": "categorized clue book",
+      "passed": true
+    },
+    {
+      "name": "reasoning notes saved locally",
+      "passed": true
+    },
+    {
+      "name": "open question is not a formal decision",
+      "passed": true
+    },
+    {
+      "name": "abnormal exit preserves confirmed game operations",
+      "passed": true,
+      "details": {
+        "exitCode": 1
+      }
+    },
+    {
+      "name": "save restores directly to the reasoning room",
+      "passed": true
+    },
+    {
+      "name": "sanitized diagnostics exist without questions, notes or credentials",
+      "passed": true,
+      "details": "{\"at\":\"2026-12-01T02:06:50.131Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":61817,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n{\"at\":\"2026-12-01T02:07:11.662Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":64055,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n"
+    },
+    {
+      "name": "local API port is reallocated after restart",
+      "passed": true,
+      "details": {
+        "firstOrigin": "http://127.0.0.1:61817",
+        "secondOrigin": "http://127.0.0.1:64055"
+      }
+    },
+    {
+      "name": "audio setting survives packaged restart",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores formal history",
+      "passed": true
+    },
+    {
+      "name": "restored history tab renders four records",
+      "passed": true
+    },
+    {
+      "name": "packaged save restores notes",
+      "passed": true
+    },
+    {
+      "name": "audio or speech failure does not block game completion",
+      "passed": true
+    },
+    {
+      "name": "no uncaught renderer exceptions",
+      "passed": true,
+      "details": []
+    },
+    {
+      "name": "offline guest made no remote requests",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "console": [
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    },
+    {
+      "type": "warning",
+      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
+    }
+  ],
+  "remoteRequests": [],
+  "blockedAudioRequests": 0,
+  "apiResponses": [
+    {
+      "url": "http://127.0.0.1:61817/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/catalog-status",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/catalog-status",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games",
+      "status": 201
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 400
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/catalog-status",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/reveal",
+      "status": 200
+    }
+  ],
+  "runs": [
+    {
+      "url": "http://127.0.0.1:61817"
+    },
+    {
+      "url": "http://127.0.0.1:64055"
+    }
+  ],
+  "readingScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-reading.png",
+  "gameScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-game.png",
+  "fullHdScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-game-1920-high-dpi.png",
+  "highDpiScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-game-1280-high-dpi.png",
+  "narrowDrawerScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-clue-drawer-718.png",
+  "passed": true
+}

@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "sha256": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683",
+  "checks": 69,
+  "runs": [
+    {
+      "url": "http://127.0.0.1:57692"
+    },
+    {
+      "url": "http://127.0.0.1:49498"
+    }
+  ],
+  "evidence": "E:\\海龟\\release\\verification\\desktop-offline.json"
+}
+{
+  "passed": true,
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "sha256": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683",
+  "checks": 62,
+  "runs": [
+    {
+      "url": "http://127.0.0.1:62399"
+    },
+    {
+      "url": "http://127.0.0.1:61631"
+    }
+  ],
+  "evidence": "E:\\海龟\\release\\verification\\desktop-degraded-audio.json"
+}
+{
+  "passed": true,
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "sha256": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683",
+  "checks": 55,
+  "runs": [
+    {
+      "url": "http://127.0.0.1:61817"
+    },
+    {
+      "url": "http://127.0.0.1:64055"
+    }
+  ],
+  "evidence": "E:\\海龟\\release\\verification\\desktop-speech-failure.json"
+}
+{
+  "passed": true,
+  "checks": 14,
+  "sha256": {
+    "installer": "06f124dcc10a75724188df36e61caa63347f2364f843a401a800dbfbfb34c181",
+    "portable": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683"
+  },
+  "evidence": "E:\\海龟\\release\\verification\\desktop-nsis.json"
+}
+{
+  "passed": true,
+  "checks": 2,
+  "evidence": "E:\\海龟\\release\\verification\\legacy-save.json"
+}

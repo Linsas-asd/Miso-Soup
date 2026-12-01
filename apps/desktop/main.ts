@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { createLocalApi, type LocalApi } from "../../services/local-api/src/server.ts";
 import { FileCommandRepository, FileGameRepository } from "../../services/local-api/src/persistence.ts";
+import { FilePlayableCatalogSource } from "../../services/local-api/src/published-catalog.ts";
+import { loadPuzzleStorageConfig } from "../../packages/domain/src/storage-config.ts";
 
 let mainWindow: BrowserWindow | null = null;
 let localApi: LocalApi | undefined;
@@ -207,8 +209,15 @@ async function startDesktop(): Promise<void> {
   const webRoot = join(app.getAppPath(), "dist", "web");
   const commands = new FileCommandRepository(join(saveDirectory, "commands.json"));
   const games = new FileGameRepository(join(saveDirectory, "games.json"), commands);
+  const storage = loadPuzzleStorageConfig({
+    ...process.env,
+    PUZZLE_PUBLISHED_CATALOG_PATH: process.env.PUZZLE_PUBLISHED_CATALOG_PATH?.trim() || join(app.getAppPath(), "data", "admin", "published-puzzles.json"),
+    PUZZLE_PRIVATE_STORE_PATH: process.env.PUZZLE_PRIVATE_STORE_PATH?.trim() || join(app.getAppPath(), "data", "admin", "private-puzzles.json"),
+    PLAYER_STORE_PATH: process.env.PLAYER_STORE_PATH?.trim() || saveDirectory,
+  });
   localApi = createLocalApi({
     games, commands, webRoot, mode: "desktop-offline",
+    catalog: new FilePlayableCatalogSource(storage.publishedCatalogPath, storage.privateStorePath, storage.playerStorePath),
     isOriginAllowed: (origin) => origin === desktopOrigin,
     storage: {
       health: async () => ({ ...await games.health(), ...await commands.health(), ok: (await games.health()).ok && (await commands.health()).ok, hasBackup: (await games.health()).hasBackup || (await commands.health()).hasBackup }),

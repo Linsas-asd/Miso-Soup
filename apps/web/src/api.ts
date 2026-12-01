@@ -35,12 +35,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export interface StorageHealth { ok: boolean; error?: string; hasBackup: boolean; }
+export interface CatalogStatus { status: string; message?: string; puzzleCount: number; catalogVersion?: string; catalogHash?: string; }
 
 export const api = {
   puzzles: () => call<PublicPuzzle[]>("/api/puzzles"),
+  catalogStatus: () => call<CatalogStatus>("/api/catalog-status"),
   health: () => call<{ status: string; mode: string; storage?: StorageHealth }>("/api/health"),
   maintainStorage: (action: "recover" | "clear") => call<{ ok: boolean }>("/api/storage/maintenance", { method: "POST", body: JSON.stringify({ action, ...(action === "clear" ? { confirm: "CLEAR_LOCAL_SAVE" } : {}) }) }),
-  createGame: (puzzleId: string, displayName: string) => call<{ state: PublicGameState; puzzle: PublicPuzzle }>("/api/games", { method: "POST", body: JSON.stringify({ puzzleId, displayName }) }),
+  createGame: (puzzleId: string, displayName: string, puzzleVersion?: number) => call<{ state: PublicGameState; puzzle: PublicPuzzle }>("/api/games", { method: "POST", body: JSON.stringify({ puzzleId, displayName, ...(puzzleVersion !== undefined ? { puzzleVersion } : {}) }) }),
   state: (gameId: string) => call<{ state: PublicGameState }>(`/api/games/${gameId}`),
   reveal: (gameId: string) => call<RevealPayload>(`/api/games/${gameId}/reveal`),
   command: (gameId: string, command: Record<string, unknown>) => call<{ state: PublicGameState; duplicate: boolean; decision?: string }>(`/api/games/${gameId}/commands`, { method: "POST", body: JSON.stringify(command) }),

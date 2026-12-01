@@ -80,6 +80,58 @@ tbody tr:last-child td { border-bottom: 0; }
 .modal h2 { margin-top: 8px; }
 .modal > p { color: #90a3ba; font-size: 13px; line-height: 1.65; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.inline-actions .check-line { display: flex; }
+.idea-layout { display: grid; grid-template-columns: minmax(320px, .85fr) minmax(360px, 1.15fr); gap: 20px; align-items: start; }
+.idea-list { display: grid; gap: 12px; }
+.idea-list .puzzle-card p { color: #91a4bb; font-size: 13px; line-height: 1.6; }
+.workbench-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
+.puzzle-list { position: sticky; top: 16px; }
+.puzzle-select { display: grid; gap: 8px; width: 100%; padding: 14px; text-align: left; color: #c3d0e0; background: #101722; border: 1px solid #263548; border-radius: 10px; }
+.puzzle-select.selected { border-color: #72d6bd; background: #112821; }
+.puzzle-select > span:first-child { font-size: 14px; }
+.puzzle-select .status { justify-self: start; }
+.workbench-main { display: grid; gap: 18px; min-width: 0; }
+.workflow-actions { margin: 16px 0; }
+.evidence-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding-top: 14px; border-top: 1px solid #223044; }
+dt { color: #6f849d; font-size: 11px; }
+dd { margin: 5px 0 0; color: #d6e3f2; font-size: 13px; }
+.issue-list { display: grid; gap: 10px; padding-left: 20px; color: #f2c4c7; font-size: 13px; }
+.issue-list code, .issue-list span { margin-right: 8px; }
+.review-content p { color: #b7c7d9; line-height: 1.8; white-space: pre-wrap; }
+.review-content summary, .editor-group summary { color: #8ee4cd; cursor: pointer; padding: 8px 0; }
+.review-content pre, .puzzle-editor pre { overflow: auto; max-height: 420px; padding: 14px; color: #9fb4cb; background: #09101a; border-radius: 8px; font-size: 11px; line-height: 1.6; }
+.save-bar { margin-bottom: 0; }
+.puzzle-editor { margin: 0; }
+.editor-steps { display: flex; flex-wrap: wrap; gap: 7px; margin: 18px 0 24px; padding-bottom: 18px; border-bottom: 1px solid #263548; }
+.editor-steps button { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.editor-steps button span { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #243448; font-size: 10px; }
+.editor-steps button.active span { color: #07251d; background: #72d6bd; }
+.editor-group { display: grid; gap: 12px; padding: 16px 0; border-bottom: 1px solid #223044; }
+.editor-group-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.editor-group h4 { margin: 0; color: #dce8f6; font-size: 15px; }
+.editor-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 15px; background: #0c141f; border: 1px solid #233347; border-radius: 9px; }
+.editor-row > button { margin-top: 4px; }
+.editor-row > .stack, .editor-row > .form-grid { min-width: 0; }
+.editor-actions { display: flex; justify-content: space-between; gap: 14px; align-items: center; margin-top: 24px; padding-top: 18px; border-top: 1px solid #263548; color: #7e93ab; font-size: 12px; }
+.three { grid-template-columns: repeat(3, 1fr); }
+.check-line { display: flex; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
+.check-line input[type='checkbox'] { width: auto; accent-color: #72d6bd; }
+.check-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+fieldset { border: 1px solid #2a3c51; border-radius: 8px; color: #9fb2c8; }
+legend { padding: 0 6px; }
+.score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.preview-grid > div { min-width: 0; padding: 16px; background: #0c141f; border: 1px solid #263548; border-radius: 9px; }
+.preview-grid h4 { margin: 0 0 10px; color: #dce8f6; font-size: 15px; }
+.preview-grid p { overflow-wrap: anywhere; }
+.preview-grid pre { max-height: 320px; overflow: auto; }
+.action-modal { width: min(760px, 100%); max-height: 92vh; overflow-y: auto; }
+@media (max-width: 1000px) {
+  .idea-layout, .workbench-grid { grid-template-columns: 1fr; }
+  .puzzle-list { position: static; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .evidence-grid { grid-template-columns: 1fr 1fr; }
+}
 @media (max-width: 700px) {
   .login-card { padding: 25px; }
   .topbar { align-items: flex-start; padding: 18px; }
@@ -91,7 +143,9 @@ tbody tr:last-child td { border-bottom: 0; }
   .puzzle-card, .audit-card, .panel { padding: 16px; }
   .puzzle-title { align-items: flex-start; }
   .puzzle-footer { align-items: flex-end; }
-  .form-grid, dl { grid-template-columns: 1fr; }
+  .form-grid, dl, .three, .score-grid, .preview-grid { grid-template-columns: 1fr; }
+  .editor-row { grid-template-columns: 1fr; }
+  .editor-actions { align-items: stretch; flex-direction: column; }
   .section-heading { align-items: flex-start; }
   .boundary-banner { padding: 10px 18px; line-height: 1.6; }
   .code-input { min-height: 280px; }

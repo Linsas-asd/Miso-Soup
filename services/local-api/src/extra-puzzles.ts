@@ -1,20 +1,37 @@
-import type { FactNode, PuzzleMetadata, PuzzlePackage, QuestionPolicy } from "../../../packages/domain/src/types.ts";
+import type { FactEdge, FactNode, JudgeOutcome, PuzzleMetadata, PuzzleNarrative, PuzzlePackage, PuzzleTestCase, QuestionPolicy } from "../../../packages/domain/src/types.ts";
 
 type Row = [string, string, QuestionPolicy["expectedAnswer"], string[], string[]];
 
+function qualityTests(policies: QuestionPolicy[]): PuzzleTestCase[] {
+  const negative = policies.find((policy) => policy.expectedAnswer === "NO" && !/[不没无]/.test(policy.intent))!;
+  const wrong = policies.filter((policy) => policy.expectedAnswer === "NO").at(-1)!;
+  const unknown = policies.find((policy) => policy.expectedAnswer === "UNDETERMINED")!;
+  const irrelevant = policies.find((policy) => policy.expectedAnswer === "IRRELEVANT")!;
+  const positive = policies.find((policy) => policy.expectedAnswer === "YES" && !/[不没无]/.test(policy.intent))!;
+  const rejected = (expected: JudgeOutcome): JudgeOutcome[] => (["YES", "NO", "UNDETERMINED", "IRRELEVANT", "REPHRASE"] as const).filter((outcome) => outcome !== expected);
+  return [
+    { id: `t_${policies[0]!.id}_synonym`, question: positive.examples[2] ?? positive.examples[1]!, expectedOutcome: "YES", unacceptableOutcomes: rejected("YES"), policyId: positive.id, category: "synonym", rationale: "使用同一事实的换词问法，验证语义匹配而非只记原句。" },
+    { id: `t_${policies[0]!.id}_negation`, question: `不是${negative.intent.replace(/[。吗]/g, "")}吗`, expectedOutcome: "NO", unacceptableOutcomes: rejected("NO"), policyId: negative.id, category: "negation", rationale: "以反问形式提出错误判断，应明确否认该判断。" },
+    { id: `t_${policies[0]!.id}_wrong_answer`, question: wrong.examples[1]!, expectedOutcome: "NO", unacceptableOutcomes: rejected("NO"), policyId: wrong.id, category: "wrong_answer", rationale: "明确错误答案必须被真相否决，不能误判为不知道。" },
+    { id: `t_${policies[0]!.id}_ambiguous`, question: unknown.examples[1]!, expectedOutcome: "UNDETERMINED", unacceptableOutcomes: rejected("UNDETERMINED"), policyId: unknown.id, category: "ambiguous", rationale: "故事未提供该细节，应保留未知而不是猜测。" },
+    { id: `t_${policies[0]!.id}_compound`, question: `${positive.examples[0]}，并且${negative.examples[0]}`, expectedOutcome: "REPHRASE", unacceptableOutcomes: rejected("REPHRASE"), category: "compound", rationale: "一次提出两个可分别确认的事实，必须拆问。" },
+    { id: `t_${policies[0]!.id}_irrelevant`, question: irrelevant.examples[1]!, expectedOutcome: "IRRELEVANT", unacceptableOutcomes: rejected("IRRELEVANT"), policyId: irrelevant.id, category: "irrelevant", rationale: "与汤面异常无关的细节应被排除在推理证据之外。" },
+  ];
+}
+
 function puzzle(input: {
-  id: string; title: string; surface: string; solution: string; metadata: PuzzleMetadata;
-  nodes: FactNode[]; eyes: PuzzlePackage["eyes"]; hints: PuzzlePackage["hints"]; rows: Row[];
+  id: string; title: string; surface: string; solution: string; metadata: PuzzleMetadata; narrative: PuzzleNarrative;
+  nodes: FactNode[]; edges: FactEdge[]; eyes: PuzzlePackage["eyes"]; hints: PuzzlePackage["hints"]; rows: Row[];
 }): PuzzlePackage {
   const policies: QuestionPolicy[] = input.rows.map(([id, intent, expectedAnswer, evidenceFactIds, eyeIds], index) => ({
     id, intent, expectedAnswer, evidenceFactIds, eyeIds, standard: true,
-    examples: [`${intent}吗`, intent, index % 3 === 0 ? `${intent}对不对` : `${intent}，是这样吗`],
+    examples: [`${intent}吗`, intent, index % 3 === 0 ? `${intent}对不对` : `${intent}，是这样吗`, ...(expectedAnswer === "NO" && !/[不没无]/.test(intent) ? [`不是${intent.replace(/[。吗]/g, "")}吗`] : [])],
   }));
   return {
     schemaVersion: "2.0.0", id: input.id, version: 1, title: input.title, surface: input.surface,
-    solution: input.solution, metadata: input.metadata, rights: { sourceType: "original", author: "谜汤原创题库", proof: "original-v0.2-builtin" },
-    factGraph: { nodes: input.nodes, edges: [] }, eyes: input.eyes, hints: input.hints, questionPolicies: policies,
-    testCases: policies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0]!, expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: policy.expectedAnswer === "IRRELEVANT" ? "irrelevant" as const : policy.expectedAnswer === "UNDETERMINED" ? "ambiguous" as const : "normal" as const })),
+    solution: input.solution, metadata: input.metadata, narrative: input.narrative, rights: { sourceType: "original", author: "谜汤原创题库", proof: "original-v0.2-builtin" },
+    factGraph: { nodes: input.nodes, edges: input.edges }, eyes: input.eyes, hints: input.hints, questionPolicies: policies,
+    testCases: [...policies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0]!, expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: policy.expectedAnswer === "IRRELEVANT" ? "irrelevant" as const : policy.expectedAnswer === "UNDETERMINED" ? "ambiguous" as const : "normal" as const })), ...qualityTests(policies)],
     status: "PUBLISHED", createdAt: "2026-11-30T00:00:00.000Z", updatedAt: "2026-11-30T00:00:00.000Z",
   };
 }
@@ -27,6 +44,28 @@ export const extraPuzzles: PuzzlePackage[] = [
     surface: "夜里，店员打烊后发现门口站着一位老人。老人没有进店，只指着对面已经关门的书店。店员看着老人微笑，关掉了自己的最后一盏灯，却把门口的凳子留在原处。第二天，老人带着一本旧书又来道谢。",
     solution: "老人是附近书店的老顾客，年纪大了，夜里看不清路牌。他发现对面书店关门后，常常站在店员门口等待有人经过，只为确认自己没有走错方向。店员第一次看见老人时并没有多问，而是顺着老人手指的方向看到了那家熟悉书店的招牌。他意识到老人需要的不是购物，而是一个安全的参照点。于是店员关掉代表营业结束的灯，却把门口平时给行动不便顾客休息的凳子留在原处。第二天老人带来一本旧书道谢，也说明这场相遇与金钱无关。这是一个关于观察、耐心和善意的小故事：真正解决问题的人，先看见了对方真正需要什么，再决定关掉哪一盏灯、留下哪一件东西。这也提醒玩家：好的推理不是堆砌猜测，而是让每一条回答都能解释一个表面细节，并最终指向人物的真实需要。",
     metadata: { ...base, isTutorial: true, difficulty: "beginner", taste: "warm", genres: ["daily", "heartwarming"], estimatedMinutes: 5 },
+    narrative: {
+      roles: [
+        { id: "role_clerk", name: "店员", description: "打烊时观察到老人需要方向指引，选择关灯留凳。" },
+        { id: "role_elder", name: "老人", description: "视力不佳的老顾客，次日带旧书向店员道谢。" },
+      ],
+      locations: [
+        { id: "location_store", name: "店员店门口", description: "老人等候参照、凳子留下的地方。" },
+        { id: "location_bookstore", name: "对面书店", description: "已经关门、让老人怀疑自己走错方向的店铺。" },
+      ],
+      objects: [
+        { id: "object_stool", name: "门口凳子", description: "店员打烊后仍留在原处供人休息。" },
+        { id: "object_light", name: "最后一盏灯", description: "随打烊关闭，表示营业结束。" },
+        { id: "object_book", name: "旧书", description: "老人次日带来的感谢礼物，与交易无关。" },
+      ],
+      timeline: [
+        { id: "time_wait", time: "第一夜", event: "老人站在门口，指向已经关门的书店。", factId: "f_bookstore" },
+        { id: "time_choice", time: "打烊时", event: "店员关灯，却把凳子留在原处。", factId: "f_stool" },
+        { id: "time_thanks", time: "第二天", event: "老人带着旧书回来道谢。", factId: "f_book" },
+      ],
+      causality: { rootCauseFactId: "f_elder", surfaceFactId: "f_stool", explanation: "老人夜间视力不佳，需要安全参照和休息位置；店员因此关掉营业灯，同时保留凳子，留下的凳子正是对老人实际需要的照顾。" },
+      audioRequirements: ["夜晚街道环境声轻柔，关门声与关灯开关声形成对照。", "保留短暂的脚步停顿，让玩家察觉老人在店外等待。", "次日翻动旧书的纸声表达感谢，不添加解释性旁白。"],
+    },
     nodes: [
       { id: "f_clerk", type: "PERSON", name: "店员", attributes: { kind: true } },
       { id: "f_elder", type: "PERSON", name: "老人", attributes: { poorEyesight: true } },
@@ -36,6 +75,16 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_book", type: "OBJECT", name: "旧书", attributes: { thanks: true } },
       { id: "f_robbery", type: "EVENT", name: "抢劫", attributes: { occurred: false } },
       { id: "f_color", type: "CONCEPT", name: "灯光颜色", attributes: { specified: false } },
+    ],
+    edges: [
+      { id: "edge_1", from: "f_elder", relation: "needs_direction_at", to: "f_bookstore" },
+      { id: "edge_2", from: "f_elder", relation: "motivates_help_from", to: "f_clerk" },
+      { id: "edge_3", from: "f_clerk", relation: "leaves", to: "f_stool" },
+      { id: "edge_4", from: "f_clerk", relation: "turns_off", to: "f_light" },
+      { id: "edge_5", from: "f_clerk", relation: "receives", to: "f_book" },
+      { id: "edge_6", from: "f_elder", relation: "brings", to: "f_book" },
+      { id: "edge_7", from: "f_robbery", relation: "is_ruled_out_by", to: "f_book" },
+      { id: "edge_8", from: "f_light", relation: "has_unspecified", to: "f_color" },
     ],
     eyes: [
       { id: "e_reason", factIds: ["f_elder", "f_bookstore"], weight: 3, required: true, clueText: "老人夜里的不便，让他在熟悉的地方等待指引。", answerAnchors: ["看不清", "眼睛不好", "认路", "不敢走"] },
@@ -74,6 +123,28 @@ export const extraPuzzles: PuzzlePackage[] = [
     id: "puz_elevator_13", title: "雨天的星星按钮", surface: "一位女士每天坐电梯到七楼，再走楼梯回十楼的家。下雨天她却能直接乘到十楼。邻居夸她坚持锻炼，她只是笑。后来邻居才知道，她手里一直按着一个旧按钮，按钮上画着一颗星星。",
     solution: "女士并非为了锻炼身体，而是电梯里有一个由她亡故女儿参与安装的特殊按钮。女儿小时候怕高，总把到十楼的按钮画上星星，还认真告诉母亲，只要按着它，电梯就会记得回家的路。女儿去世后，女士保留了那个旧按钮，也保留着女儿教她使用的办法。平日电梯人多或她心情平静时，她会在七楼下梯，避免碰到熟人问起伤心事；下雨天楼道又湿又滑，她不愿在楼梯久留，于是直接按着女儿留下的按钮到十楼。邻居看到的锻炼习惯，其实是母亲为思念找到的日常仪式。按钮当然没有改变电梯运行，改变一切的是女儿曾把普通楼梯变成安心归途的爱，以及母亲愿意让这份爱继续陪伴自己。按钮没有魔力，雨也没有改变电梯，真正改变选择的是她不愿在湿滑楼梯久留，也不愿放下与女儿有关的小仪式。",
     metadata: { ...base, difficulty: "easy", taste: "warm", genres: ["daily", "heartwarming"], estimatedMinutes: 10 },
+    narrative: {
+      roles: [
+        { id: "role_woman", name: "女士", description: "住在十楼的母亲，用女儿留下的按钮仪式纪念亡女。" },
+        { id: "role_daughter", name: "女儿", description: "已去世，曾参与安装电梯按钮并画上星星。" },
+        { id: "role_neighbor", name: "邻居", description: "起初把走楼梯解释为锻炼，后来得知按钮来历。" },
+      ],
+      locations: [
+        { id: "location_elevator", name: "居民楼电梯", description: "女士按着旧按钮上十楼的地方。" },
+        { id: "location_stairs", name: "七楼到十楼的楼梯", description: "平日走楼梯、雨天因湿滑而避开的路段。" },
+      ],
+      objects: [
+        { id: "object_button", name: "星星旧按钮", description: "女儿留下的特殊按钮，没有控制电梯的魔力。" },
+        { id: "object_elevator", name: "电梯", description: "可正常到达十楼，运行不因按钮改变。" },
+      ],
+      timeline: [
+        { id: "time_daughter", time: "女儿生前", event: "女儿参与安装按钮并画上星星。", factId: "f_button" },
+        { id: "time_daily", time: "平日", event: "女士在七楼下梯，再走楼梯回十楼。", factId: "f_exercise" },
+        { id: "time_rain", time: "下雨天", event: "楼梯湿滑，她按着旧按钮直接乘到十楼。", factId: "f_rain" },
+      ],
+      causality: { rootCauseFactId: "f_rain", surfaceFactId: "f_button", explanation: "雨天楼梯湿滑改变了女士的出行选择，使她不愿久走楼梯，于是直接乘电梯并保留按旧按钮的纪念仪式；按钮承载对女儿的思念，却不是运行电梯的原因。" },
+      audioRequirements: ["电梯运行声与雨声、湿滑脚步形成日常与雨天的差异。", "按钮触发音保持普通，不得添加魔法或故障音效。", "邻居的转述保持温和，不提前揭示女儿去世。"],
+    },
     nodes: [
       { id: "f_woman", type: "PERSON", name: "女士", attributes: { lives: "十楼" } },
       { id: "f_daughter", type: "PERSON", name: "女儿", attributes: { alive: false } },
@@ -83,6 +154,17 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_neighbor", type: "PERSON", name: "邻居", attributes: {} },
       { id: "f_exercise", type: "CONCEPT", name: "锻炼身体", attributes: { realReason: false } },
       { id: "f_star_color", type: "CONCEPT", name: "星星颜色", attributes: { specified: false } },
+    ],
+    edges: [
+      { id: "edge_1", from: "f_daughter", relation: "helped_install", to: "f_button" },
+      { id: "edge_2", from: "f_daughter", relation: "motivates_ritual_of", to: "f_woman" },
+      { id: "edge_3", from: "f_rain", relation: "discourages_stairs_for", to: "f_woman" },
+      { id: "edge_4", from: "f_rain", relation: "changes_choice_of", to: "f_woman" },
+      { id: "edge_5", from: "f_woman", relation: "uses", to: "f_button" },
+      { id: "edge_6", from: "f_woman", relation: "rides", to: "f_elevator" },
+      { id: "edge_7", from: "f_neighbor", relation: "misreads", to: "f_exercise" },
+      { id: "edge_8", from: "f_button", relation: "does_not_control", to: "f_elevator" },
+      { id: "edge_9", from: "f_button", relation: "has_unspecified", to: "f_star_color" },
     ],
     eyes: [
       { id: "e_button", factIds: ["f_button", "f_daughter"], weight: 3, required: true, clueText: "旧按钮承载的是女儿留下的习惯与爱。", answerAnchors: ["女儿留下", "女儿安装", "纪念女儿", "女儿做的按钮"] },
@@ -121,6 +203,28 @@ export const extraPuzzles: PuzzlePackage[] = [
     id: "puz_midnight_bakery", title: "午夜面包店", surface: "每天午夜，面包店都会烤一个并不出售的面包。店员以为老板在做实验，直到某天他发现面包被装进袋子，放在隔壁医院门口。袋子上写着同一个名字，而名字的主人三年前就已经出院。",
     solution: "面包店的老板曾在住院期间得到一位陌生病友的帮助。对方每天省下自己的面包，悄悄放在他床边，让他记住有人正在关心自己。后来那位病友出院，两人失去联系。老板便开了面包店，并在每天午夜烤一个当年最普通的面包，送到医院门口，希望有一天能再次遇见恩人。店员发现的袋子上写着病友的名字，也解释了面包为什么从不标价出售。三年前出院并不代表恩人离开人世，只代表他离开了医院；老板用每天一个面包延续当年的温暖，也是在等一个可以亲口说谢谢的机会。这件事不是浪费，也不是神秘仪式，而是一份普通人认真守护的善意。名字不是讣告，纸袋也不是订单，它们只是让两个曾经相遇的人，仍然保有再次相遇的可能。老板等待的也不只是某个具体地址，而是当年那份没有来得及当面说出口的感谢终于被听见。",
     metadata: { ...base, difficulty: "medium", taste: "warm", genres: ["daily", "heartwarming"], estimatedMinutes: 15 },
+    narrative: {
+      roles: [
+        { id: "role_owner", name: "面包店老板", description: "曾受病友帮助，每天留一个面包等待重逢。" },
+        { id: "role_friend", name: "病友", description: "当年帮助过老板，三年前已经出院。" },
+        { id: "role_clerk", name: "店员", description: "发现不卖的面包被送到医院门口。" },
+      ],
+      locations: [
+        { id: "location_bakery", name: "午夜面包店", description: "每天午夜烤制一个不出售的面包。" },
+        { id: "location_hospital", name: "医院门口", description: "写着病友名字的面包袋被放下的地方。" },
+      ],
+      objects: [
+        { id: "object_bread", name: "午夜面包", description: "延续当年病友好意的普通面包，从不标价出售。" },
+        { id: "object_bag", name: "纸袋", description: "写着同一个病友名字，用来等待对方辨认。" },
+      ],
+      timeline: [
+        { id: "time_help", time: "老板住院时", event: "病友每天省下自己的面包帮助老板。", factId: "f_friend" },
+        { id: "time_discharge", time: "三年前", event: "病友出院，两人失去联系。", factId: "f_friend" },
+        { id: "time_bakery", time: "此后每天午夜", event: "老板烤一个面包，让店员发现它被送到医院门口。", factId: "f_bread" },
+      ],
+      causality: { rootCauseFactId: "f_friend", surfaceFactId: "f_bread", explanation: "病友住院期间曾用食物帮助老板，老板为了延续这份善意并等待重逢，才每天烤一个不卖的面包，写上病友名字送到医院门口。" },
+      audioRequirements: ["午夜后厨只保留烤箱低鸣与纸袋摩擦声。", "医院门口环境声放缓，不添加病友或旁白声音。", "名字由玩家在纸袋文字中获知，不提前用语音念出。"],
+    },
     nodes: [
       { id: "f_owner", type: "PERSON", name: "老板", attributes: { grateful: true } },
       { id: "f_friend", type: "PERSON", name: "病友", attributes: { discharged: true } },
@@ -130,6 +234,18 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_clerk", type: "PERSON", name: "店员", attributes: {} },
       { id: "f_dead", type: "CONCEPT", name: "病友已经去世", attributes: { true: false } },
       { id: "f_experiment", type: "CONCEPT", name: "烘焙实验", attributes: { true: false } },
+    ],
+    edges: [
+      { id: "edge_1", from: "f_friend", relation: "helps", to: "f_owner" },
+      { id: "edge_2", from: "f_friend", relation: "motivates", to: "f_bread" },
+      { id: "edge_3", from: "f_owner", relation: "bakes", to: "f_bread" },
+      { id: "edge_4", from: "f_bread", relation: "is_packed_in", to: "f_bag" },
+      { id: "edge_5", from: "f_bag", relation: "names", to: "f_friend" },
+      { id: "edge_6", from: "f_bag", relation: "is_placed_at", to: "f_hospital" },
+      { id: "edge_7", from: "f_friend", relation: "was_discharged_from", to: "f_hospital" },
+      { id: "edge_8", from: "f_bread", relation: "rules_out", to: "f_experiment" },
+      { id: "edge_9", from: "f_bread", relation: "rules_out", to: "f_dead" },
+      { id: "edge_10", from: "f_clerk", relation: "observes", to: "f_bag" },
     ],
     eyes: [
       { id: "e_thanks", factIds: ["f_owner", "f_friend"], weight: 3, required: true, clueText: "老板在用每天的面包报答病友当年的善意。", answerAnchors: ["报答病友", "感谢病友", "报恩", "当年帮助", "用每天的面包", "再次遇见恩人"] },
@@ -168,6 +284,29 @@ export const extraPuzzles: PuzzlePackage[] = [
     id: "puz_lighthouse_letter", title: "灯塔上的回信", surface: "守塔人每周都会把一封信系在海鸥脚上，任它飞向大海。新来的助手说海上没有收信地址。守塔人却每天认真收信，还把回信钉在灯塔墙上。直到助手看见第一张贴着旧邮票的信，寄信人竟是守塔人自己。",
     solution: "守塔人年轻时与搭档约定，无论谁先离开灯塔，都要把没能当面说的话写给海风。搭档去世后，守塔人没有停止这个习惯。他每周把信交给海鸥，其实海鸥并不会把信送到远方；真正寄出信件的人，是守塔人自己。他会把信投进通往陆地的邮筒，再用一个旧地址让信件绕行后回到灯塔。助手看到的旧邮票和熟悉的寄件人，正说明守塔人一直在给过去的自己、也给离开的搭档写信。收信和回信都是他纪念搭档的方式，并不是超自然事件，也不是等待秘密组织联络。灯塔墙上的信越贴越满，代表他终于允许自己的思念有一个可以安放的地方。海鸥、邮筒和旧邮票都是仪式的一部分，看似神秘的往返路线，其实连接着生者无法再抵达的过去。读懂这套路线，就能理解他为什么既寄信又收信，也能明白墙上每一封回信都是他愿意继续生活的证据。",
     metadata: { ...base, difficulty: "medium", taste: "clear", genres: ["suspense", "folklore"], ageRating: "12+", horrorLevel: "low", estimatedMinutes: 15 },
+    narrative: {
+      roles: [
+        { id: "role_keeper", name: "守塔人", description: "把信投入邮筒再寄回灯塔，纪念去世搭档。" },
+        { id: "role_partner", name: "搭档", description: "已去世，曾与守塔人约定把未能当面说的话写给海风。" },
+        { id: "role_assistant", name: "助手", description: "新来者，从旧邮票和寄件人发现信件往返的真相。" },
+      ],
+      locations: [
+        { id: "location_lighthouse", name: "灯塔", description: "守塔人收信并把回信钉在墙上的地方。" },
+        { id: "location_post", name: "通往陆地的邮筒", description: "信件真正寄出的起点。" },
+      ],
+      objects: [
+        { id: "object_letter", name: "信件", description: "由守塔人自己寄出、经旧地址绕回灯塔。" },
+        { id: "object_gull", name: "海鸥", description: "承载象征性仪式，并不负责真实投递。" },
+        { id: "object_stamp", name: "旧邮票", description: "暴露真实寄件人的视觉线索。" },
+      ],
+      timeline: [
+        { id: "time_promise", time: "搭档生前", event: "两人约定把未能当面说的话写给海风。", factId: "f_partner" },
+        { id: "time_weekly", time: "搭档去世后每周", event: "守塔人系信于海鸥，再把信投入邮筒。", factId: "f_letter" },
+        { id: "time_return", time: "信件绕回灯塔后", event: "守塔人收信并钉在墙上，助手发现寄件人是守塔人自己。", factId: "f_lighthouse" },
+      ],
+      causality: { rootCauseFactId: "f_partner", surfaceFactId: "f_letter", explanation: "搭档去世后，守塔人为延续约定与纪念而给自己寄信；信件经邮筒绕回灯塔，海鸥只是情感象征，于是出现既寄信又收信的异常。" },
+      audioRequirements: ["海浪、灯塔风声与海鸥叫声持续存在，但不得形成人声回应。", "纸张系绳、投信与钉子声表现仪式感。", "助手发现真相时只保留环境声，不播放已故搭档的声音。"],
+    },
     nodes: [
       { id: "f_keeper", type: "PERSON", name: "守塔人", attributes: {} },
       { id: "f_partner", type: "PERSON", name: "搭档", attributes: { alive: false } },
@@ -177,6 +316,16 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_lighthouse", type: "PLACE", name: "灯塔", attributes: {} },
       { id: "f_assistant", type: "PERSON", name: "助手", attributes: {} },
       { id: "f_ghost", type: "CONCEPT", name: "鬼魂回信", attributes: { exists: false } },
+    ],
+    edges: [
+      { id: "edge_1", from: "f_partner", relation: "made_promise_with", to: "f_keeper" },
+      { id: "edge_2", from: "f_partner", relation: "motivates_letters_of", to: "f_keeper" },
+      { id: "edge_3", from: "f_keeper", relation: "writes", to: "f_letter" },
+      { id: "edge_4", from: "f_letter", relation: "is_symbolically_tied_to", to: "f_gull" },
+      { id: "edge_5", from: "f_letter", relation: "is_posted_via", to: "f_post" },
+      { id: "edge_6", from: "f_letter", relation: "returns_to", to: "f_lighthouse" },
+      { id: "edge_7", from: "f_assistant", relation: "discovers_sender_of", to: "f_letter" },
+      { id: "edge_8", from: "f_letter", relation: "rules_out", to: "f_ghost" },
     ],
     eyes: [
       { id: "e_self", factIds: ["f_letter", "f_keeper"], weight: 3, required: true, clueText: "守塔人把信投入邮筒，再让信件回到自己手中。", answerAnchors: ["自己寄给自己", "守塔人自己寄", "邮筒寄回", "自己写信", "真正寄出信件的人", "把信投进通往陆地的邮筒"] },
@@ -215,6 +364,29 @@ export const extraPuzzles: PuzzlePackage[] = [
     id: "puz_last_train", title: "末班车的乘客", surface: "末班地铁到站后，司机发现车厢里还站着一个孩子。孩子没有哭，也没有票，只反复说要去终点站后面一站。司机按规定不能继续开车，便陪孩子坐在站台长椅上，直到一位老人喘着气跑来。",
     solution: "孩子和爷爷住在终点站后面的小镇。傍晚爷爷带他进城，却误判时间，提前登上了返程列车；孩子发现后独自跟上末班车，想去终点站后面那一站与爷爷会合。他知道爷爷腿脚不好，担心爷爷独自赶路，所以没有票也不哭，把这次追赶当成一次勇敢的冒险。司机不能擅自延长线路，于是没有破例开车，而是留在站台陪伴孩子，并通过值班人员联系了老人的家人。老人从下一站赶回终点站，并没有责怪孩子，只是紧紧抱住他。孩子这才意识到，自己以为勇敢的追赶，也会让家人担心；但司机没有责备他，而是先确保他安全，再联系家人。真正让结局温暖的不是一次违规驾驶，而是司机用规则内的耐心，接住了孩子不懂风险的勇敢。司机的等待看似没有推动列车，却真正推动了故事走向一个安全、诚实而且可以被孩子理解的结局。",
     metadata: { ...base, difficulty: "hard", taste: "warm", genres: ["campus", "daily", "heartwarming"], estimatedMinutes: 20 },
+    narrative: {
+      roles: [
+        { id: "role_child", name: "孩子", description: "误以为爷爷在下一站，独自追末班车想与爷爷会合。" },
+        { id: "role_driver", name: "司机", description: "遵守线路规定，留在站台陪伴孩子并联系其家人。" },
+        { id: "role_grandpa", name: "爷爷", description: "腿脚不好，提前返程后从下一站赶回终点站。" },
+      ],
+      locations: [
+        { id: "location_terminal", name: "终点站站台", description: "司机发现孩子并陪他等待的地方。" },
+        { id: "location_town", name: "终点站后的小镇", description: "孩子和爷爷的家，也是孩子想赶往会合的方向。" },
+      ],
+      objects: [
+        { id: "object_train", name: "末班地铁", description: "已经到达终点站，司机按规定不能继续开。" },
+        { id: "object_bench", name: "站台长椅", description: "司机陪孩子坐着等待家人的位置。" },
+      ],
+      timeline: [
+        { id: "time_missed", time: "傍晚", event: "爷爷误判时间，提前登上返程列车。", factId: "f_grandpa" },
+        { id: "time_child", time: "末班车到站后", event: "孩子独自追来，想前往终点站后与爷爷会合。", factId: "f_train" },
+        { id: "time_wait", time: "当晚", event: "司机没有违规开车，而是陪孩子坐在长椅上联系家人。", factId: "f_bench" },
+        { id: "time_reunion", time: "老人赶来后", event: "爷爷从下一站赶回，紧紧抱住孩子。", factId: "f_grandpa" },
+      ],
+      causality: { rootCauseFactId: "f_grandpa", surfaceFactId: "f_bench", explanation: "爷爷提前返程且腿脚不便，孩子独自追赶末班车想与他相会；司机不能延长线路，只能留在终点站长椅旁陪伴并联系家人，因此出现停车陪等的异常举动。" },
+      audioRequirements: ["末班地铁进站与停稳后，站台混响保持空旷。", "孩子语气平稳，不用哭声提示害怕或恶意。", "爷爷赶来的脚步由远及近，重逢只保留轻微衣料声。"],
+    },
     nodes: [
       { id: "f_child", type: "PERSON", name: "孩子", attributes: { noTicket: true } },
       { id: "f_driver", type: "PERSON", name: "司机", attributes: { followsRules: true } },
@@ -224,6 +396,16 @@ export const extraPuzzles: PuzzlePackage[] = [
       { id: "f_station", type: "PLACE", name: "终点站", attributes: {} },
       { id: "f_town", type: "PLACE", name: "终点站后的小镇", attributes: {} },
       { id: "f_abandon", type: "CONCEPT", name: "孩子被遗弃", attributes: { true: false } },
+    ],
+    edges: [
+      { id: "edge_1", from: "f_grandpa", relation: "rides_early_on", to: "f_train" },
+      { id: "edge_2", from: "f_train", relation: "carries_to_terminal", to: "f_child" },
+      { id: "edge_3", from: "f_child", relation: "seeks_reunion_at", to: "f_town" },
+      { id: "edge_4", from: "f_child", relation: "is_waited_with_at", to: "f_bench" },
+      { id: "edge_5", from: "f_driver", relation: "waits_at", to: "f_bench" },
+      { id: "edge_6", from: "f_driver", relation: "stops_at", to: "f_station" },
+      { id: "edge_7", from: "f_child", relation: "is_not", to: "f_abandon" },
+      { id: "edge_8", from: "f_grandpa", relation: "lives_near", to: "f_town" },
     ],
     eyes: [
       { id: "e_meet", factIds: ["f_child", "f_grandpa", "f_town"], weight: 3, required: true, clueText: "孩子想去终点站后的小镇，与提前返程的爷爷会合。", answerAnchors: ["找爷爷", "接爷爷", "和爷爷会合", "与爷爷会合", "等爷爷"] },

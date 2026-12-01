@@ -1,13 +1,16 @@
+import { createHash } from "node:crypto";
 import type { AgeRating, Difficulty, Genre, HorrorLevel, PublicPuzzle, PuzzleMetadata, Taste } from "./types.ts";
 import { isRecord } from "./errors.ts";
 
 export const PUBLISHED_PUZZLES_SCHEMA_VERSION = 1 as const;
-export const DEFAULT_PUBLISHED_PUZZLES_PATH = "data/admin/published-puzzles.json";
 export const PUBLISHED_PUZZLES_FILENAME = "published-puzzles.json";
+export const PRIVATE_PUZZLES_FILENAME = "private-puzzles.json";
 
-export interface PublishedPuzzleDocument {
+export interface PublishedPuzzleCatalog {
   schemaVersion: typeof PUBLISHED_PUZZLES_SCHEMA_VERSION;
+  catalogVersion: string;
   puzzles: PublicPuzzle[];
+  catalogHash: string;
 }
 
 export class PublishedPuzzleDocumentError extends Error {
@@ -32,6 +35,10 @@ function invalid(path: string, message: string): never {
 
 function textLength(value: string): number {
   return Array.from(value.trim()).length;
+}
+
+function isIsoDate(value: unknown): value is string {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
 function parseMetadata(value: unknown, path: string): PuzzleMetadata {
@@ -77,32 +84,74 @@ function parsePublicPuzzle(value: unknown, index: number): PublicPuzzle {
   if (!Number.isInteger(value.version) || (value.version as number) < 1) invalid(`${path}.version`, "version must be a positive integer");
   if (typeof value.title !== "string" || textLength(value.title) < 1 || textLength(value.title) > 80) invalid(`${path}.title`, "title must contain 1–80 characters");
   if (typeof value.surface !== "string" || textLength(value.surface) < 50 || textLength(value.surface) > 120) invalid(`${path}.surface`, "surface must contain 50–120 characters");
-  if (!Array.isArray(value.suggestedQuestions) || !value.suggestedQuestions.every((question) => typeof question === "string" && question.trim())) {
-    invalid(`${path}.suggestedQuestions`, "suggestedQuestions must be an array of non-empty strings");
+  if (!Array.isArray(value.suggestedQuestions) || value.suggestedQuestions.length > 4 || !value.suggestedQuestions.every((question) => typeof question === "string" && question.trim())) {
+    invalid(`${path}.suggestedQuestions`, "suggestedQuestions must contain at most four non-empty strings");
   }
   if (typeof value.isTutorial !== "boolean") invalid(`${path}.isTutorial`, "isTutorial must be boolean");
+  if (typeof value.authorLabel !== "string" || textLength(value.authorLabel) < 1 || textLength(value.authorLabel) > 120) invalid(`${path}.authorLabel`, "authorLabel must contain 1–120 characters");
+  if (typeof value.themePackId !== "string" || !value.themePackId.trim()) invalid(`${path}.themePackId`, "themePackId is required");
+  if (!isRecord(value.tags)) invalid(`${path}.tags`, "tags must be an object");
+  if (!difficulties.includes(value.tags.difficulty as Difficulty) || !tastes.includes(value.tags.taste as Taste)
+    || !genres.includes(value.tags.genre as Genre) || !ages.includes(value.tags.ageRating as AgeRating)
+    || !Number.isInteger(value.tags.estimatedMinutes) || (value.tags.estimatedMinutes as number) < 5 || (value.tags.estimatedMinutes as number) > 60) {
+    invalid(`${path}.tags`, "tags contain an invalid or missing value");
+  }
+  if (!isIsoDate(value.publishedAt)) invalid(`${path}.publishedAt`, "publishedAt must be an ISO date");
   let source: PublicPuzzle["source"];
   if (value.source !== undefined) {
     if (!isRecord(value.source) || typeof value.source.author !== "string" || !value.source.author.trim() || !["原创", "授权", "改编"].includes(String(value.source.label))) invalid(`${path}.source`, "source must contain author and a supported label");
     else source = { author: value.source.author, label: value.source.label as NonNullable<PublicPuzzle["source"]>["label"] };
   }
+  const metadata = parseMetadata(value.metadata, `${path}.metadata`);
+  if (value.themePackId !== metadata.themePackId) invalid(`${path}.themePackId`, "themePackId must match metadata.themePackId");
   return {
     id: value.id,
     version: value.version as number,
     title: value.title,
     surface: value.surface,
-    metadata: parseMetadata(value.metadata, `${path}.metadata`),
+    metadata,
     status: "PUBLISHED",
     suggestedQuestions: [...value.suggestedQuestions] as string[],
+    authorLabel: value.authorLabel,
+    themePackId: value.themePackId as string,
+    tags: {
+      difficulty: value.tags.difficulty as Difficulty,
+      taste: value.tags.taste as Taste,
+      genre: value.tags.genre as Genre,
+      ageRating: value.tags.ageRating as AgeRating,
+      estimatedMinutes: value.tags.estimatedMinutes as number,
+    },
+    publishedAt: value.publishedAt,
     ...(source ? { source } : {}),
     isTutorial: value.isTutorial,
   };
 }
 
-/** Parse the only supported on-disk publication contract and return safe projections. */
-export function parsePublishedPuzzleDocument(value: unknown): PublicPuzzle[] {
+export function publishedCatalogHash(catalog: Omit<PublishedPuzzleCatalog, "catalogHash">): string {
+  return createHash("sha256").update(stableStringify({
+    schemaVersion: catalog.schemaVersion,
+    catalogVersion: catalog.catalogVersion,
+    puzzles: catalog.puzzles,
+  })).digest("hex");
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (isRecord(value)) return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+  return JSON.stringify(value);
+}
+
+export function createPublishedPuzzleCatalog(puzzles: readonly PublicPuzzle[], catalogVersion: string): PublishedPuzzleCatalog {
+  if (!isIsoDate(catalogVersion)) invalid("catalogVersion", "catalogVersion must be an ISO date");
+  const candidate = { schemaVersion: PUBLISHED_PUZZLES_SCHEMA_VERSION, catalogVersion, puzzles: structuredClone([...puzzles]) };
+  const parsed = parsePublishedPuzzleCatalog({ ...candidate, catalogHash: publishedCatalogHash(candidate) });
+  return parsed;
+}
+
+export function parsePublishedPuzzleCatalog(value: unknown): PublishedPuzzleCatalog {
   if (!isRecord(value)) invalid("$", "document must be an object");
   if (value.schemaVersion !== PUBLISHED_PUZZLES_SCHEMA_VERSION) invalid("schemaVersion", "schemaVersion must be 1");
+  if (!isIsoDate(value.catalogVersion)) invalid("catalogVersion", "catalogVersion must be an ISO date");
   if (!Array.isArray(value.puzzles)) invalid("puzzles", "puzzles must be an array");
   const puzzles = value.puzzles.map(parsePublicPuzzle);
   const ids = new Set<string>();
@@ -110,5 +159,12 @@ export function parsePublishedPuzzleDocument(value: unknown): PublicPuzzle[] {
     if (ids.has(puzzle.id)) invalid(`puzzles.${puzzle.id}`, "duplicate puzzle id");
     ids.add(puzzle.id);
   }
-  return puzzles;
+  const candidate = { schemaVersion: PUBLISHED_PUZZLES_SCHEMA_VERSION, catalogVersion: value.catalogVersion, puzzles };
+  if (typeof value.catalogHash !== "string" || !/^[a-f0-9]{64}$/.test(value.catalogHash)) invalid("catalogHash", "catalogHash must be a SHA-256 hex digest");
+  if (value.catalogHash !== publishedCatalogHash(candidate)) invalid("catalogHash", "catalog hash does not match the published payload");
+  return { ...candidate, catalogHash: value.catalogHash };
+}
+
+export function parsePublishedPuzzleDocument(value: unknown): PublicPuzzle[] {
+  return parsePublishedPuzzleCatalog(value).puzzles;
 }

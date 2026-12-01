@@ -1,6 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -9,6 +9,11 @@ const degradedAudio = process.argv.includes("--degraded-audio");
 const speechFailure = process.argv.includes("--speech-failure");
 const expectedVersion = JSON.parse(await readFile(resolve("package.json"), "utf8")).version;
 const outputDirectory = resolve("release/verification");
+const privateStore = JSON.parse(await readFile(resolve("data/admin/private-puzzles.json"), "utf8"));
+const newPuzzle = privateStore.puzzles.find((puzzle) => puzzle.id === "puz_0015");
+if (!newPuzzle) throw new Error("Packaged verification requires published puz_0015");
+const newPolicy = newPuzzle.questionPolicies.find((policy) => policy.standard);
+const expectedVerdicts = { YES: "是", NO: "否", UNDETERMINED: "无法判断", IRRELEVANT: "无关", REPHRASE: "需要改写" };
 const debuggingPortBase = 9337;
 let debuggingPort = debuggingPortBase;
 if (!artifact || !/\.exe$/i.test(artifact)) throw new Error("Usage: node scripts/verify-desktop.mjs <portable.exe> [--degraded-audio] [--speech-failure]");
@@ -20,6 +25,13 @@ let child;
 let cdp;
 let log = "";
 
+function appEnvironment(extra = {}) {
+  const env = { ...process.env, ELECTRON_ENABLE_LOGGING: "1" };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_OPTIONS;
+  return { ...env, ...extra };
+}
+
 function check(name, condition, details) {
   if (!condition) throw new Error(`Verification failed: ${name}${details ? ` (${JSON.stringify(details)})` : ""}`);
   evidence.checks.push({ name, passed: true, ...(details !== undefined ? { details } : {}) });
@@ -27,7 +39,7 @@ function check(name, condition, details) {
 
 async function launch(expectedScreen = ".main-menu") {
   debuggingPort = debuggingPortBase + (evidence.runs?.length ?? 0) * 2;
-  child = spawn(artifact, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1", ...(speechFailure ? { PATH: join(profile, "missing-bin") } : {}) } });
+  child = spawn(artifact, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], env: appEnvironment(speechFailure ? { PATH: join(profile, "missing-bin") } : {}) });
   child.stdout.on("data", (chunk) => { log += chunk.toString(); });
   child.stderr.on("data", (chunk) => { log += chunk.toString(); });
   let targets;
@@ -289,6 +301,12 @@ async function drawerLayout() {
   });
 }
 
+async function writeEvidence(path, content) {
+  const temporary = `${path}.${process.pid}.tmp`;
+  await writeFile(temporary, content);
+  await rename(temporary, path);
+}
+
 async function closeSpeech() {
   if (await rect(".speech-bar button", "关闭")) {
     await click(".speech-bar button", "关闭");
@@ -398,6 +416,13 @@ try {
   else check("packaged offline audio assets", assets.every((asset) => asset.ok && asset.bytes > 1000), assets);
   const panorama = await evaluate(async () => { const response = await fetch("/assets/study-panorama.png"); return { ok: response.ok, bytes: response.ok ? (await response.arrayBuffer()).byteLength : 0 }; });
   check("packaged study panorama asset", panorama.ok && panorama.bytes > 100_000, panorama);
+  const publishedCatalog = await evaluate(async () => {
+    const [catalogResponse, statusResponse] = await Promise.all([fetch("/api/puzzles"), fetch("/api/catalog-status")]);
+    return { status: catalogResponse.status, puzzles: await catalogResponse.json(), catalogStatus: await statusResponse.json() };
+  });
+  check("packaged app reads the fifteen-puzzle shared publication catalog", publishedCatalog.status === 200 && publishedCatalog.puzzles.data?.length === 15 && publishedCatalog.catalogStatus.data?.status === "live", publishedCatalog.catalogStatus.data);
+  check("new V0.3.1 puzzle is visible in the player catalog", publishedCatalog.puzzles.data.some((puzzle) => puzzle.id === "puz_0015" && puzzle.title === "凌晨三点的盲文书"));
+  check("player catalog has no private solution or graph", !JSON.stringify(publishedCatalog.puzzles).includes("factGraph") && !JSON.stringify(publishedCatalog.puzzles).includes(newPuzzle.solution));
 
   await installSpeechAudioProbe();
   await click("button", "新手教学");
@@ -475,6 +500,7 @@ try {
     const replayAudio = await waitForSpeechEvent("playing", undefined, resumedAudio.sequence);
     check("replay starts a new audio clip from the beginning", replayAudio.mediaId !== openingAudio.mediaId && replayAudio.currentTime < 1, { progress: (await readingState()).progress, event: replayAudio });
 
+    await waitFor(async () => (await speechAudioTime()) > 0.2, 8_000, "replay audio advances before mute");
     await click(".reading-button", "静音");
     const mutedAudio = await waitForSpeechEvent("pause", replayAudio.mediaId, replayAudio.sequence);
     await waitFor(async () => (await readingState())?.degraded.includes("旁白已静音"), 5_000, "mute degradation");
@@ -539,6 +565,7 @@ try {
 
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1080, height: 720, deviceScaleFactor: 1, mobile: false });
   await waitFor(() => evaluate(() => getComputedStyle(document.querySelector(".clue-drawer-toggle")).display !== "none"), 5_000, "responsive clue trigger");
+  await waitFor(() => evaluate(() => window.matchMedia("(max-width: 1180px)").matches && document.querySelector(".side-panel")?.getAttribute("role") === "dialog"), 5_000, "compact drawer semantics");
   const drawerClosed = await evaluate(() => document.querySelector(".side-panel").getBoundingClientRect().left >= innerWidth);
   await click(".clue-drawer-toggle");
   await waitFor(() => evaluate(() => document.querySelector(".side-panel").getBoundingClientRect().right <= innerWidth + 1), 5_000, "clue drawer opened");
@@ -662,6 +689,18 @@ try {
     const screenshot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
     await writeFile(join(outputDirectory, `${reportName}-reveal.png`), Buffer.from(screenshot.data, "base64"));
     evidence.screenshot = join(outputDirectory, `${reportName}-reveal.png`);
+    await click(".reveal-page .ghost", "返回汤库");
+    await waitFor(() => evaluate(() => document.querySelector(".puzzle-library") !== null), 10_000, "return to fifteen-puzzle library");
+    await click(".puzzle-card", "凌晨三点的盲文书");
+    await click(".start-button");
+    await waitFor(() => evaluate(() => document.querySelector(".reading-page") !== null), 15_000, "new puzzle reading page");
+    await closeSpeech();
+    await click(".reading-enter");
+    await waitFor(() => evaluate(() => document.querySelector(".game-layout") !== null), 15_000, "new puzzle reasoning room");
+    const newGameState = await gameState();
+    check("new published puzzle starts at its pinned version", newGameState?.puzzleId === "puz_0015" && newGameState.puzzleVersion === 1, { puzzleId: newGameState?.puzzleId, puzzleVersion: newGameState?.puzzleVersion });
+    await ask(newPolicy.examples[0], expectedVerdicts[newPolicy.expectedAnswer], 1);
+    check("new published puzzle answers with the real rule kernel", (await formalCount()) === 1);
   }
 
   check("no uncaught renderer exceptions", evidence.exceptions.length === 0, evidence.exceptions.map((entry) => entry.exception?.description ?? entry.text));
@@ -705,8 +744,8 @@ try {
   }
 } finally {
   await closeApp();
-  await writeFile(join(outputDirectory, `${reportName}.json`), JSON.stringify(evidence, null, 2));
-  await writeFile(join(outputDirectory, `${reportName}.log`), log);
+  await writeEvidence(join(outputDirectory, `${reportName}.json`), JSON.stringify(evidence, null, 2));
+  await writeEvidence(join(outputDirectory, `${reportName}.log`), log);
   await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }).catch((error) => {
     evidence.cleanupWarning = `Temporary profile retained after process shutdown: ${String(error)}`;
   });

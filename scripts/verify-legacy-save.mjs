@@ -17,13 +17,20 @@ let sequence = 0;
 const pending = new Map();
 let output = "";
 
+function appEnvironment() {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_OPTIONS;
+  return env;
+}
+
 function check(name, passed, details) {
   if (!passed) throw new Error(`Legacy save verification failed: ${name} ${JSON.stringify(details ?? {})}`);
   evidence.checks.push({ name, passed, details });
 }
 
 async function launch(artifact, port) {
-  child = spawn(artifact, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`], { stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(artifact, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`], { stdio: ["ignore", "pipe", "pipe"], env: appEnvironment() });
   child.stdout.on("data", (chunk) => { output += chunk.toString(); });
   child.stderr.on("data", (chunk) => { output += chunk.toString(); });
   let page;

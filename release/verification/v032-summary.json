@@ -1,0 +1,64 @@
+{
+  "version": "0.3.2",
+  "date": "2026-12-01",
+  "status": {
+    "code": "complete",
+    "automation": "pass",
+    "admin_browser": "pass",
+    "manual_playtest": "incomplete",
+    "desktop_artifact": "pass",
+    "public_release": "not_ready"
+  },
+  "automatedTests": {
+    "total": 83,
+    "domain": 21,
+    "localApi": 15,
+    "playerApi": 20,
+    "adminApi": 27,
+    "typecheck": "pass",
+    "log": "E:/海龟/release/verification/v032-final-tests.log"
+  },
+  "adminBrowser": {
+    "stepsPassed": 17,
+    "stepsTotal": 17,
+    "screenshots": 26,
+    "evidence": "E:/海龟/release/verification/admin-browser-v032-2026-12-01T01-52-21-805Z/evidence.json"
+  },
+  "manualPlaytest": {
+    "sessions": 0,
+    "participants": 0,
+    "puzzlesCovered": 0,
+    "requiredSessions": 5,
+    "requiredParticipants": 3,
+    "requiredPuzzles": 3,
+    "evidence": "E:/海龟/release/verification/manual-playtest-v032.md"
+  },
+  "desktop": {
+    "portableNormal": 69,
+    "portableDegradedAudio": 62,
+    "portableSpeechFailure": 55,
+    "nsisLifecycle": 14,
+    "legacySave": 2,
+    "log": "E:/海龟/release/verification/v032-desktop-verification.log"
+  },
+  "catalog": {
+    "puzzles": 15,
+    "catalogVersion": "2026-11-30T00:00:00.000Z",
+    "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e"
+  },
+  "artifacts": [
+    {
+      "path": "E:/海龟/release/0.3.2/谜汤-0.3.2-portable.exe",
+      "bytes": 114392302,
+      "sha256": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683",
+      "signed": false
+    },
+    {
+      "path": "E:/海龟/release/0.3.2/谜汤-0.3.2-安装包.exe",
+      "bytes": 125665703,
+      "sha256": "06f124dcc10a75724188df36e61caa63347f2364f843a401a800dbfbfb34c181",
+      "signed": false
+    }
+  ],
+  "releaseCurrent": "E:/海龟/release/0.3.0"
+}

@@ -57,7 +57,7 @@ export class RuleKernel {
   }
 
   async createGame(input: CreateGameInput): Promise<PublicGameState> {
-    const puzzle = this.puzzles.get(input.puzzle.id);
+    const puzzle = this.puzzles.get(`${input.puzzle.id}:${input.puzzle.version}`);
     if (!puzzle || puzzle.version !== input.puzzle.version) throw new DomainError("PUZZLE_NOT_FOUND", "Puzzle version not found");
     const validation = validatePuzzle(puzzle, { profile: "publish" });
     if (!validation.ok) throw new DomainError("PUZZLE_NOT_PUBLISHABLE", "Puzzle failed publication validation", { issues: validation.issues });
@@ -122,7 +122,7 @@ export class RuleKernel {
     const existing = await this.games.get(command.gameId);
     if (!existing) throw new DomainError("GAME_NOT_FOUND", "Game not found");
     if (existing.version !== command.expectedVersion) throw new DomainError("VERSION_CONFLICT", "Stale command", { expected: command.expectedVersion, actual: existing.version });
-    const puzzle = this.puzzles.get(existing.puzzleId);
+    const puzzle = this.puzzles.get(`${existing.puzzleId}:${existing.puzzleVersion}`);
     if (!puzzle || puzzle.version !== existing.puzzleVersion) throw new DomainError("PUZZLE_VERSION_UNAVAILABLE", "Pinned puzzle version is unavailable");
     const state = structuredClone(existing);
     if (state.status === "CANCELLED") throw new DomainError("GAME_CLOSED", "Game is closed");

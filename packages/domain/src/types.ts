@@ -5,7 +5,7 @@ export type Taste = "clear" | "warm" | "red" | "black";
 export type Genre = "daily" | "campus" | "workplace" | "heartwarming" | "suspense" | "folklore" | "scifi";
 export type AgeRating = "ALL" | "12+" | "16+" | "18+";
 export type HorrorLevel = "none" | "low" | "standard";
-export type PuzzleStatus = "DRAFT" | "SUBMITTED" | "AUTO_CHECKING" | "AI_REVIEW" | "HUMAN_REVIEW" | "PLAYTEST" | "APPROVED" | "PUBLISHED" | "REVISION_REQUIRED" | "REJECTED" | "DEPRECATED";
+export type PuzzleStatus = "IDEA" | "DRAFT" | "AUTO_CHECKING" | "REVISION_REQUIRED" | "HUMAN_REVIEW" | "PLAYTEST" | "APPROVED" | "PUBLISHED" | "DEPRECATED" | "ROLLED_BACK";
 export type AnswerOutcome = "YES" | "NO" | "UNDETERMINED" | "IRRELEVANT";
 export type LegacyAnswerOutcome = "PARTIAL";
 export type JudgeOutcome = AnswerOutcome | "REPHRASE";
@@ -76,14 +76,30 @@ export interface QuestionPolicy {
   evidenceFactIds: string[];
   eyeIds: string[];
   standard: boolean;
+  rewriteStrategy?: "SPLIT" | "REPHRASE" | "IRRELEVANT";
 }
 
 export interface PuzzleTestCase {
   id: string;
   question: string;
   expectedOutcome: JudgeOutcome;
+  unacceptableOutcomes?: JudgeOutcome[];
+  rationale?: string;
   policyId?: string;
-  category: "normal" | "ambiguous" | "compound" | "irrelevant" | "prompt_injection" | "spoiler_request";
+  category: "normal" | "synonym" | "negation" | "wrong_answer" | "ambiguous" | "compound" | "irrelevant" | "prompt_injection" | "spoiler_request";
+}
+
+export interface NarrativeRole { id: string; name: string; description: string; }
+export interface NarrativePlace { id: string; name: string; description: string; }
+export interface NarrativeObject { id: string; name: string; description: string; }
+export interface TimelineEntry { id: string; time: string; event: string; factId?: string; }
+export interface PuzzleNarrative {
+  roles: NarrativeRole[];
+  locations: NarrativePlace[];
+  objects: NarrativeObject[];
+  timeline: TimelineEntry[];
+  causality: { rootCauseFactId: string; surfaceFactId: string; explanation: string };
+  audioRequirements: string[];
 }
 
 export interface PuzzlePackage {
@@ -95,6 +111,7 @@ export interface PuzzlePackage {
   solution: string;
   metadata: PuzzleMetadata;
   rights: PuzzleRights;
+  narrative?: PuzzleNarrative;
   factGraph: FactGraph;
   eyes: KeyEye[];
   hints: HintStep[];
@@ -113,6 +130,10 @@ export interface PublicPuzzle {
   metadata: PuzzleMetadata;
   status: "PUBLISHED";
   suggestedQuestions: string[];
+  authorLabel: string;
+  themePackId: string;
+  tags: { difficulty: Difficulty; taste: Taste; genre: Genre; ageRating: AgeRating; estimatedMinutes: number };
+  publishedAt: string;
   source?: { author: string; label: "原创" | "授权" | "改编" };
   isTutorial: boolean;
 }

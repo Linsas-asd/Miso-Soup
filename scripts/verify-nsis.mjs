@@ -21,6 +21,13 @@ let sequence = 0;
 const pending = new Map();
 let output = "";
 
+function appEnvironment() {
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  delete env.NODE_OPTIONS;
+  return env;
+}
+
 function check(name, condition, details) {
   if (!condition) throw new Error(`NSIS verification failed: ${name}${details ? ` (${JSON.stringify(details)})` : ""}`);
   evidence.checks.push({ name, passed: true, ...(details !== undefined ? { details } : {}) });
@@ -29,7 +36,7 @@ function check(name, condition, details) {
 async function exists(path) { try { await access(path); return true; } catch { return false; } }
 
 async function runInstaller(executable, args) {
-  const process = spawn(executable, args, { stdio: ["ignore", "pipe", "pipe"] });
+  const process = spawn(executable, args, { stdio: ["ignore", "pipe", "pipe"], env: appEnvironment() });
   process.stdout.on("data", (chunk) => { output += chunk.toString(); });
   process.stderr.on("data", (chunk) => { output += chunk.toString(); });
   let timer;
@@ -88,7 +95,7 @@ async function waitFor(fn, label, timeout = 30_000) {
 }
 
 async function launch(executable, expectedScreen = ".main-menu") {
-  child = spawn(executable, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(executable, [`--remote-debugging-port=${debuggingPort}`, `--user-data-dir=${profile}`], { stdio: ["ignore", "pipe", "pipe"], env: appEnvironment() });
   child.stdout.on("data", (chunk) => { output += chunk.toString(); });
   child.stderr.on("data", (chunk) => { output += chunk.toString(); });
   let page;
@@ -135,9 +142,10 @@ try {
     await window.mitangDesktop.setClientState("turtle-soup-game", gameId);
     await window.mitangDesktop.setClientState("mitang-notes", JSON.stringify({ [puzzle.id]: "NSIS 覆盖安装与卸载保留测试" }));
     const hint = await fetch(`/api/games/${gameId}/commands`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ commandId: crypto.randomUUID(), expectedVersion: 0, createdAt: new Date().toISOString(), type: "REQUEST_HINT" }) });
-    return { gameId, puzzleId: puzzle.id, hintStatus: hint.status };
+    return { gameId, puzzleId: puzzle.id, hintStatus: hint.status, catalogCount: catalog.data.length, hasNewPuzzle: catalog.data.some((item) => item.id === "puz_0015") };
   });
   check("installed app creates an independent test save", created.hintStatus === 200, created);
+  check("installed app reads all fifteen puzzles including the new publication", created.catalogCount === 15 && created.hasNewPuzzle, created);
   await closeApp();
 
   await runInstaller(installer, ["/S", `/D=${installDirectory}`]);

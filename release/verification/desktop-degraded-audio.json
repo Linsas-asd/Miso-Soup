@@ -1,8 +1,8 @@
 {
-  "artifact": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-portable.exe",
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
   "degradedAudio": true,
   "speechFailure": false,
-  "startedAt": "2026-11-30T10:46:35.850Z",
+  "startedAt": "2026-12-01T02:05:49.342Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -11,7 +11,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:62091"
+      "details": "http://127.0.0.1:62399"
     },
     {
       "name": "main menu is accessible",
@@ -32,7 +32,7 @@
       ]
     },
     {
-      "name": "V0.3.0 menu label",
+      "name": "V0.3.2 menu label",
       "passed": true
     },
     {
@@ -92,6 +92,24 @@
         "ok": true,
         "bytes": 2736577
       }
+    },
+    {
+      "name": "packaged app reads the fifteen-puzzle shared publication catalog",
+      "passed": true,
+      "details": {
+        "status": "live",
+        "catalogVersion": "2026-11-30T00:00:00.000Z",
+        "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e",
+        "puzzleCount": 15
+      }
+    },
+    {
+      "name": "new V0.3.1 puzzle is visible in the player catalog",
+      "passed": true
+    },
+    {
+      "name": "player catalog has no private solution or graph",
+      "passed": true
     },
     {
       "name": "new game opens on the independent reading page",
@@ -178,13 +196,13 @@
       "details": {
         "pausedAt": 2,
         "after": 2,
-        "pausedAudioTime": 0.181073,
-        "frozenAudioTime": 0.181073,
+        "pausedAudioTime": 0.134388,
+        "frozenAudioTime": 0.134388,
         "event": {
           "sequence": 6,
           "mediaId": 1,
           "type": "pause",
-          "currentTime": 0.181073,
+          "currentTime": 0.134388,
           "duration": 22.645896,
           "paused": true,
           "ended": false,
@@ -198,13 +216,13 @@
       "passed": true,
       "details": {
         "pausedAt": 2,
-        "pausedAudioTime": 0.181073,
-        "resumedAudioTime": 0.25542,
+        "pausedAudioTime": 0.134388,
+        "resumedAudioTime": 0.20898,
         "event": {
           "sequence": 8,
           "mediaId": 1,
           "type": "playing",
-          "currentTime": 0.25542,
+          "currentTime": 0.20898,
           "duration": 22.645896,
           "paused": false,
           "ended": false,
@@ -256,7 +274,7 @@
           "sequence": 17,
           "mediaId": 2,
           "type": "pause",
-          "currentTime": 0.019141,
+          "currentTime": 0.265773,
           "duration": 22.645896,
           "paused": true,
           "ended": false,
@@ -473,14 +491,14 @@
     {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-11-30T10:46:44.078Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":62091,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-39vAOa\\\\save\"}\n{\"at\":\"2026-11-30T10:47:05.792Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":64020,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-39vAOa\\\\save\"}\n"
+      "details": "{\"at\":\"2026-12-01T02:05:58.103Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":62399,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-htnAnb\\\\save\"}\n{\"at\":\"2026-12-01T02:06:21.332Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":61631,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-htnAnb\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:62091",
-        "secondOrigin": "http://127.0.0.1:64020"
+        "firstOrigin": "http://127.0.0.1:62399",
+        "secondOrigin": "http://127.0.0.1:61631"
       }
     },
     {
@@ -566,186 +584,202 @@
   "blockedAudioRequests": 14,
   "apiResponses": [
     {
-      "requestId": "51636.5",
+      "requestId": "31736.5",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.6",
+      "requestId": "31736.6",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.7",
+      "requestId": "31736.7",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.8",
+      "requestId": "31736.8",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.9",
+      "requestId": "31736.9",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:62091/api/puzzles",
+      "url": "http://127.0.0.1:62399/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/health",
+      "url": "http://127.0.0.1:62399/api/catalog-status",
       "status": 200
     },
     {
-      "requestId": "51636.12",
+      "url": "http://127.0.0.1:62399/api/health",
+      "status": 200
+    },
+    {
+      "requestId": "31736.13",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.13",
+      "requestId": "31736.14",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.14",
+      "requestId": "31736.15",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "51636.15",
+      "requestId": "31736.16",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:62091/api/games",
+      "url": "http://127.0.0.1:62399/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62399/api/catalog-status",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:62399/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 400
     },
     {
-      "url": "http://127.0.0.1:62091/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:62399/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "requestId": "44528.5",
+      "requestId": "36256.5",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "44528.6",
+      "requestId": "36256.6",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "44528.7",
+      "requestId": "36256.7",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "44528.8",
+      "requestId": "36256.8",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "requestId": "44528.9",
+      "requestId": "36256.9",
       "error": "net::ERR_BLOCKED_BY_CLIENT.Inspector",
       "canceled": false
     },
     {
-      "url": "http://127.0.0.1:64020/api/puzzles",
+      "url": "http://127.0.0.1:61631/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:61631/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/health",
+      "url": "http://127.0.0.1:61631/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/puzzles",
+      "url": "http://127.0.0.1:61631/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:61631/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/commands",
+      "url": "http://127.0.0.1:61631/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b",
+      "url": "http://127.0.0.1:61631/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:64020/api/games/71f46693-fea7-433a-bb27-9f12a8a3a36b/reveal",
+      "url": "http://127.0.0.1:61631/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61631/api/games/ff515f1d-9a45-4bb3-adfe-9212e9166861/reveal",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:62091"
+      "url": "http://127.0.0.1:62399"
     },
     {
-      "url": "http://127.0.0.1:64020"
+      "url": "http://127.0.0.1:61631"
     }
   ],
   "speechAudio": [
@@ -797,7 +831,7 @@
       "sequence": 5,
       "mediaId": 1,
       "type": "pause-called",
-      "currentTime": 0.181053,
+      "currentTime": 0.134361,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -808,7 +842,7 @@
       "sequence": 6,
       "mediaId": 1,
       "type": "pause",
-      "currentTime": 0.181073,
+      "currentTime": 0.134388,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -819,7 +853,7 @@
       "sequence": 7,
       "mediaId": 1,
       "type": "play-called",
-      "currentTime": 0.181073,
+      "currentTime": 0.134388,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -830,7 +864,7 @@
       "sequence": 8,
       "mediaId": 1,
       "type": "playing",
-      "currentTime": 0.25542,
+      "currentTime": 0.20898,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -841,7 +875,7 @@
       "sequence": 9,
       "mediaId": 1,
       "type": "play-resolved",
-      "currentTime": 0.25542,
+      "currentTime": 0.20898,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -852,7 +886,7 @@
       "sequence": 10,
       "mediaId": 1,
       "type": "pause-called",
-      "currentTime": 1.447164,
+      "currentTime": 1.357055,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -863,7 +897,7 @@
       "sequence": 11,
       "mediaId": 1,
       "type": "pause",
-      "currentTime": 1.447178,
+      "currentTime": 1.357055,
       "duration": 22.645896,
       "paused": true,
       "ended": false,
@@ -918,7 +952,7 @@
       "sequence": 16,
       "mediaId": 2,
       "type": "pause-called",
-      "currentTime": 0.019129,
+      "currentTime": 0.265773,
       "duration": 22.645896,
       "paused": false,
       "ended": false,
@@ -929,7 +963,7 @@
       "sequence": 17,
       "mediaId": 2,
       "type": "pause",
-      "currentTime": 0.019141,
+      "currentTime": 0.265773,
       "duration": 22.645896,
       "paused": true,
       "ended": false,

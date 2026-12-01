@@ -152,18 +152,38 @@ test("independent default-path processes share real players and safe published p
   assert.equal((await request(adminBase, "/api/me")).status, 404);
 
   const publishedPath = join(directory, "data/admin/published-puzzles.json");
-  assert.deepEqual(JSON.parse(await readFile(publishedPath, "utf8")), { schemaVersion: 1, puzzles: [] });
+  const initialCatalog = JSON.parse(await readFile(publishedPath, "utf8")) as { schemaVersion: number; catalogVersion: string; catalogHash: string; puzzles: unknown[] };
+  assert.equal(initialCatalog.schemaVersion, 1);
+  assert.equal(typeof initialCatalog.catalogVersion, "string");
+  assert.match(initialCatalog.catalogHash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(initialCatalog.puzzles, []);
   assert.deepEqual((await request(playerBase, "/api/published-puzzles")).body.data, []);
   const puzzle = { ...structuredClone(samplePuzzle), id: "puz_process_integration", status: "DRAFT" };
   const hiddenDraft = { ...structuredClone(samplePuzzle), id: "puz_unpublished_process", title: "未发布隐藏题", status: "DRAFT" };
+  for (const candidate of [puzzle, hiddenDraft]) {
+    candidate.narrative = {
+      roles: [{ id: "r_lin", name: "林舟", description: "夜班保安" }], locations: [{ id: "l_office", name: "办公室", description: "事发地点" }], objects: [{ id: "o_umbrella", name: "黑色雨伞", description: "藏有录音设备" }],
+      timeline: [{ id: "t_alarm", time: "深夜", event: "报警保存证据" }], causality: { rootCauseFactId: "f_blackmail", surfaceFactId: "f_call", explanation: "长期胁迫促使林舟报警保存证据。" }, audioRequirements: [],
+    };
+    candidate.testCases.push(...(["synonym", "negation", "wrong_answer", "ambiguous", "compound", "irrelevant"] as const).map((category, index) => ({
+      id: `coverage_${category}`, question: candidate.questionPolicies[index]!.examples[0]!, expectedOutcome: candidate.questionPolicies[index]!.expectedAnswer, policyId: candidate.questionPolicies[index]!.id, category,
+    })));
+  }
   for (const candidate of [puzzle, hiddenDraft]) {
     const created = await request(adminBase, "/api/admin/puzzles", "POST", { puzzle: candidate, reason: "独立进程集成测试" }, adminToken, CONFIRMATION);
     assert.equal(created.status, 201);
   }
   assert.deepEqual((await request(playerBase, "/api/published-puzzles")).body.data, []);
-  for (const action of ["submit", "approve", "publish"]) {
-    const transitioned = await request(adminBase, `/api/admin/puzzles/${puzzle.id}/${action}`, "POST", { reason: "独立进程集成测试" }, adminToken, CONFIRMATION);
-    assert.equal(transitioned.status, 200, JSON.stringify(transitioned.body));
+  const flow: [string, Record<string, unknown>][] = [
+    ["auto-check", {}],
+    ["human-review", { reviewer: "审核员", decision: "PASS", reason: "审核通过", scores: { logic: 22, deducibility: 18, twist: 13, answerStability: 13, narrative: 9, compliance: 10, replayability: 5 }, compliancePassed: true }],
+    ["playtest", { questions: ["林舟是本案涉及的人物吗"], expectedOutcomes: ["YES"], finalAnswer: samplePuzzle.solution, playtester: "试玩员", feedback: "推理顺畅" }],
+    ["approve", {}],
+    ["publish", {}],
+  ];
+  for (const [action, fields] of flow) {
+    const transitioned = await request(adminBase, `/api/admin/puzzles/${puzzle.id}/${action}`, "POST", { reason: "独立进程集成测试", ...fields }, adminToken, CONFIRMATION);
+    assert.equal(transitioned.status, 200, `${action}: ${JSON.stringify(transitioned.body)}`);
   }
   const publicResponse = await request(playerBase, "/api/published-puzzles");
   assert.equal(publicResponse.status, 200);
@@ -171,7 +191,11 @@ test("independent default-path processes share real players and safe published p
   const publicItem = publicResponse.body.data[0] as Record<string, unknown>;
   assert.equal(publicItem.id, puzzle.id);
   assert.equal(publicItem.status, "PUBLISHED");
-  assert.deepEqual(Object.keys(publicItem).sort(), ["id", "isTutorial", "metadata", "source", "status", "suggestedQuestions", "surface", "title", "version"]);
+  assert.deepEqual(Object.keys(publicItem).sort(), ["authorLabel", "id", "isTutorial", "metadata", "publishedAt", "source", "status", "suggestedQuestions", "surface", "tags", "themePackId", "title", "version"]);
+  assert.equal(publicItem.themePackId, puzzle.metadata.themePackId);
+  assert.equal(publicItem.authorLabel, samplePuzzle.rights.author);
+  assert.equal(typeof publicItem.publishedAt, "string");
+  assert.deepEqual(publicItem.tags, { difficulty: samplePuzzle.metadata.difficulty, taste: samplePuzzle.metadata.taste, genre: samplePuzzle.metadata.genres[0], ageRating: samplePuzzle.metadata.ageRating, estimatedMinutes: samplePuzzle.metadata.estimatedMinutes });
   assert.deepEqual(publicItem.source, { author: samplePuzzle.rights.author, label: "原创" });
   const publicText = JSON.stringify(publicResponse.body);
   for (const hidden of [samplePuzzle.solution, samplePuzzle.rights.proof, "factGraph", hiddenDraft.id, hiddenDraft.title]) assert.equal(publicText.includes(hidden), false);
@@ -180,5 +204,16 @@ test("independent default-path processes share real players and safe published p
   const deprecated = await request(adminBase, `/api/admin/puzzles/${puzzle.id}/deprecate`, "POST", { reason: "下架回归" }, adminToken, CONFIRMATION);
   assert.equal(deprecated.status, 200);
   assert.deepEqual((await request(playerBase, "/api/published-puzzles")).body.data, []);
-  assert.deepEqual(JSON.parse(await readFile(publishedPath, "utf8")), { schemaVersion: 1, puzzles: [] });
+  const deprecatedCatalog = JSON.parse(await readFile(publishedPath, "utf8")) as { schemaVersion: number; catalogVersion: string; catalogHash: string; puzzles: unknown[] };
+  assert.equal(deprecatedCatalog.schemaVersion, 1);
+  assert.equal(typeof deprecatedCatalog.catalogVersion, "string");
+  assert.match(deprecatedCatalog.catalogHash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(deprecatedCatalog.puzzles, []);
+  const privateStore = JSON.parse(await readFile(join(directory, "data/admin/private-puzzles.json"), "utf8")) as { schemaVersion: number; puzzles: Record<string, unknown>[] };
+  assert.equal(privateStore.schemaVersion, 1);
+  assert.equal(privateStore.puzzles.length, 1);
+  assert.equal(privateStore.puzzles[0]?.id, puzzle.id);
+  assert.equal(privateStore.puzzles[0]?.status, "PUBLISHED");
+  assert.equal(typeof privateStore.puzzles[0]?.solution, "string");
+  assert.equal(JSON.stringify(privateStore).includes(hiddenDraft.id), false);
 });

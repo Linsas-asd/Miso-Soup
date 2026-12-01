@@ -7,7 +7,7 @@ import { DomainError } from "./errors.ts";
 
 const games = new MemoryGameRepository();
 const commands = new MemoryCommandRepository();
-const kernel = new RuleKernel(new Map([[samplePuzzle.id, samplePuzzle]]), new LocalPolicyHost(samplePuzzle), games, commands);
+const kernel = new RuleKernel(new Map([[`${samplePuzzle.id}:${samplePuzzle.version}`, samplePuzzle]]), new LocalPolicyHost(samplePuzzle), games, commands);
 const now = "2026-11-30T00:00:00.000Z";
 const player = "player_demo";
 const context: CommandContext = { role: "PLAYER", now };

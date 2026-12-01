@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LocalPolicyHost, MemoryCommandRepository, MemoryGameRepository, RuleKernel, validatePuzzle } from "../src/index.ts";
+import { autoCheckPuzzle, LocalPolicyHost, MemoryCommandRepository, MemoryGameRepository, RuleKernel, validatePuzzle } from "../src/index.ts";
 import { PolicyQuestionValidator } from "../src/host-strategy.ts";
 import { extraPuzzles } from "../../../services/local-api/src/extra-puzzles.ts";
 import { samplePuzzle } from "../src/sample-puzzle.ts";
@@ -19,7 +19,7 @@ test("V0.2 vocabulary is fixed and PARTIAL is rejected by the new schema", async
   assert.ok(validatePuzzle(invalid, { profile: "publish" }).issues.some((issue) => issue.code === "ENUM"));
 
   const puzzle = extraPuzzles[0]!;
-  const kernel = new RuleKernel(new Map([[puzzle.id, puzzle]]), new LocalPolicyHost(puzzle), new MemoryGameRepository(), new MemoryCommandRepository(), { questionValidator: { validate: (question) => question.trim() ? { ok: true } : { ok: false, code: "EMPTY_QUESTION", message: "empty" } } });
+  const kernel = new RuleKernel(new Map([[`${puzzle.id}:${puzzle.version}`, puzzle]]), new LocalPolicyHost(puzzle), new MemoryGameRepository(), new MemoryCommandRepository(), { questionValidator: { validate: (question) => question.trim() ? { ok: true } : { ok: false, code: "EMPTY_QUESTION", message: "empty" } } });
   let state = await kernel.createGame({ gameId: "vocabulary", ownerId: "player", puzzle, playMode: "SOLO", hostKind: "AI", hostPlayerId: "player", hostDisplayName: "玩家", now: "2026-11-30T00:00:00.000Z" });
   assert.equal(state.turnDeadlineAt, undefined);
   for (const [index, question] of ["老人夜间看不清吗", "最后一盏灯是红色的吗", "当天正在下雨吗", "老人是来借钱的吗"].entries()) {
@@ -39,14 +39,23 @@ test("legacy PARTIAL history is preserved but never counted as a V0.2 formal dec
   assert.equal(answer?.formal, false);
 });
 
-test("all seven built-in puzzles pass publication validation and carry regression cases", () => {
-  assert.equal(builtInPuzzles.length, 7);
+test("all fifteen built-in puzzles pass publication validation and carry regression cases", () => {
+  assert.equal(builtInPuzzles.length, 15);
   assert.equal(builtInPuzzles.filter((item) => item.metadata.isTutorial).length, 1);
   for (const puzzle of builtInPuzzles) {
     const result = validatePuzzle(puzzle, { profile: "publish" });
     assert.equal(result.ok, true, `${puzzle.title}: ${JSON.stringify(result.issues)}`);
     assert.ok(puzzle.questionPolicies.length >= 20);
     assert.ok(puzzle.testCases.length >= 20);
+  }
+});
+
+test("all built-in puzzles pass narrative, causal and standard-test automatic checks", async () => {
+  for (const puzzle of builtInPuzzles) {
+    assert.deepEqual(await autoCheckPuzzle(puzzle), [], puzzle.title);
+    assert.deepEqual(new Set(puzzle.questionPolicies.map((policy) => policy.expectedAnswer)), new Set(["YES", "NO", "UNDETERMINED", "IRRELEVANT"]), puzzle.title);
+    const categories = new Set(puzzle.testCases.map((test) => test.category));
+    for (const category of ["synonym", "negation", "wrong_answer", "ambiguous", "compound", "irrelevant"] as const) assert.ok(categories.has(category), `${puzzle.title}: ${category}`);
   }
 });
 

@@ -1,0 +1,9 @@
+v24.23.0
+
+> turtle-soup-desktop@0.3.2 verify:admin
+> node scripts/verify-admin-workflow.mjs
+
+{
+  "status": "pass",
+  "evidenceDirectory": "E:\\海龟\\release\\verification\\admin-browser-v032-2026-12-01T01-52-21-805Z"
+}

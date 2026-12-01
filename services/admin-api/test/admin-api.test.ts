@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { samplePuzzle } from "../../../packages/domain/src/index.ts";
+import { samplePuzzle, type HumanReview } from "../../../packages/domain/src/index.ts";
 import type { PuzzlePackage } from "../../../packages/domain/src/types.ts";
 import { loadAdminConfig } from "../src/config.ts";
 import { FileAdminRepository, MemoryAdminRepository } from "../src/repository.ts";
@@ -62,7 +62,34 @@ function auth(token: string, confirmation?: string): Record<string, string> {
 }
 
 function draft(id = `puz_test_${randomUUID().replaceAll("-", "").slice(0, 8)}`): PuzzlePackage {
-  return structuredClone({ ...samplePuzzle, id, status: "DRAFT" });
+  const puzzle = structuredClone({ ...samplePuzzle, id, status: "DRAFT" as const });
+  puzzle.narrative = {
+    roles: [{ id: "r_lin", name: "林舟", description: "夜班保安" }],
+    locations: [{ id: "l_office", name: "办公室", description: "事发地点" }],
+    objects: [{ id: "o_umbrella", name: "黑色雨伞", description: "藏有录音设备" }],
+    timeline: [{ id: "t_alarm", time: "深夜", event: "林舟报警保存证据" }],
+    causality: { rootCauseFactId: "f_blackmail", surfaceFactId: "f_call", explanation: "老板长期胁迫，林舟报警是为了保存证据并保护自己。" },
+    audioRequirements: [],
+  };
+  puzzle.testCases.push(...(["synonym", "negation", "wrong_answer", "ambiguous", "compound", "irrelevant"] as const).map((category, index) => ({
+    id: `coverage_${category}`, question: puzzle.questionPolicies[index]!.examples[0]!, expectedOutcome: puzzle.questionPolicies[index]!.expectedAnswer, policyId: puzzle.questionPolicies[index]!.id, category,
+  })));
+  return puzzle;
+}
+
+const passingScores = { logic: 22, deducibility: 18, twist: 13, answerStability: 13, narrative: 9, compliance: 10, replayability: 5 };
+
+async function action(base: string, token: string, id: string, name: string, fields: Record<string, unknown> = {}, expected = 200): Promise<any> {
+  const response = await request(base, `/api/admin/puzzles/${id}/${name}`, { method: "POST", headers: auth(token, CONFIRMATION), body: JSON.stringify({ reason: "测试状态流转", ...fields }) });
+  await expectStatus(response, expected);
+  return await response.json() as any;
+}
+
+async function advance(base: string, token: string, id: string, finalAnswer = samplePuzzle.solution): Promise<void> {
+  await action(base, token, id, "auto-check");
+  await action(base, token, id, "human-review", { reviewer: "审核员", decision: "PASS", reason: "审核通过", scores: passingScores, compliancePassed: true });
+  await action(base, token, id, "playtest", { questions: ["林舟是本案涉及的人物吗"], expectedOutcomes: ["YES"], finalAnswer, playtester: "试玩员", feedback: "推理顺畅" });
+  await action(base, token, id, "approve");
 }
 
 async function createDraft(base: string, token: string, puzzle = draft()): Promise<PuzzlePackage> {
@@ -205,8 +232,8 @@ test("critical writes require the exact confirmation header and a reason", async
     assert.equal((await repository.listPuzzles()).length, 0);
     const created = await createDraft(base, token, puzzle);
     assert.equal(created.status, "DRAFT");
-    await expectStatus(await request(base, `/api/admin/puzzles/${created.id}/submit`, {
-      method: "POST", headers: auth(token), body: JSON.stringify({ reason: "提交" }),
+    await expectStatus(await request(base, `/api/admin/puzzles/${created.id}/auto-check`, {
+      method: "POST", headers: auth(token), body: JSON.stringify({ reason: "自动校验" }),
     }), 403);
   }, options({ repository }));
 });
@@ -219,9 +246,8 @@ test("published-puzzles.json contains only current PUBLISHED public projections"
       const token = await login(base);
       const published = await createDraft(base, token, draft(`puz_publish_${randomUUID().replaceAll("-", "").slice(0, 8)}`));
       await createDraft(base, token);
-      await transition(base, token, published.id, "submit");
-      await transition(base, token, published.id, "approve");
-      await transition(base, token, published.id, "publish", "审核通过并发布");
+      await advance(base, token, published.id);
+      await action(base, token, published.id, "publish", { reason: "审核通过并发布" });
       const artifact = JSON.parse(await readFile(join(directory, "published-puzzles.json"), "utf8")) as { schemaVersion: number; puzzles: Record<string, unknown>[] };
       assert.equal(artifact.schemaVersion, 1);
       assert.equal(artifact.puzzles.length, 1);
@@ -236,14 +262,18 @@ test("published-puzzles.json contains only current PUBLISHED public projections"
       const auditFile = await readFile(join(directory, "audit.jsonl"), "utf8");
       assert.match(auditFile, /审核通过并发布/);
       assert.equal(auditFile.includes(token), false);
-      await transition(base, token, published.id, "deprecate", "内容需要修订");
+      await action(base, token, published.id, "deprecate", { reason: "内容需要修订" });
       const deprecated = JSON.parse(await readFile(join(directory, "published-puzzles.json"), "utf8")) as { puzzles: unknown[] };
       assert.deepEqual(deprecated.puzzles, []);
     }, options({ repository }));
     const restarted = new FileAdminRepository(directory);
     await restarted.init();
     assert.equal((await restarted.listPuzzles()).length, 2);
-    assert.deepEqual(JSON.parse(await readFile(join(directory, "published-puzzles.json"), "utf8")), { schemaVersion: 1, puzzles: [] });
+    const emptyCatalog = JSON.parse(await readFile(join(directory, "published-puzzles.json"), "utf8")) as { schemaVersion: number; catalogVersion: string; catalogHash: string; puzzles: unknown[] };
+    assert.equal(emptyCatalog.schemaVersion, 1);
+    assert.equal(typeof emptyCatalog.catalogVersion, "string");
+    assert.match(emptyCatalog.catalogHash, /^[a-f0-9]{64}$/);
+    assert.deepEqual(emptyCatalog.puzzles, []);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -252,14 +282,13 @@ test("successful puzzle operations write independent secret-free audit records",
   await withServer(async (base) => {
     const token = await login(base);
     const puzzle = await createDraft(base, token);
-    await transition(base, token, puzzle.id, "submit", "内容完整");
-    await transition(base, token, puzzle.id, "approve", "审核通过");
-    await transition(base, token, puzzle.id, "publish", "确认版权与答案");
-    await transition(base, token, puzzle.id, "deprecate", "等待修订");
+    await advance(base, token, puzzle.id);
+    await action(base, token, puzzle.id, "publish", { reason: "确认版权与答案" });
+    await action(base, token, puzzle.id, "deprecate", { reason: "等待修订" });
     const response = await request(base, "/api/admin/audit", { headers: auth(token) });
     await expectStatus(response, 200);
     const entries = (await response.json() as { data: import("../../../packages/admin-contracts/src/index.ts").AdminAuditEntry[] }).data;
-    assert.deepEqual(entries.map((entry) => entry.action), ["DEPRECATE_PUZZLE", "PUBLISH_PUZZLE", "APPROVE_PUZZLE", "SUBMIT_PUZZLE", "CREATE_DRAFT"]);
+    assert.deepEqual(entries.map((entry) => entry.action), ["DEPRECATE_PUZZLE", "PUBLISH_PUZZLE", "APPROVE_PUZZLE", "PLAYTEST_PUZZLE", "HUMAN_REVIEW_PUZZLE", "AUTO_CHECK_PUZZLE", "CREATE_DRAFT"]);
     assert.equal(entries[0]?.actor.email, "admin@example.test");
     assert.equal(entries[0]?.object.id, puzzle.id);
     assert.equal(entries[0]?.reason, "等待修订");

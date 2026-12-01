@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026-11-30T00:00:00.000Z",
+  "puzzles": [
+    {
+      "id": "puz_locked_recorder",
+      "version": 1,
+      "title": "雨夜的门锁",
+      "surface": "深夜，保安林舟听见办公室传来争执声。他推门进去，发现老板倒在桌旁，桌上的黑色雨伞还在滴水。林舟没有查看老板的伤势，而是立刻锁上办公室的门并报警。他说：“别让那个人走了，证据就在伞里。”警察赶到后，老板却清醒地指认林舟才是入侵者。",
+      "metadata": {
+        "difficulty": "easy",
+        "taste": "clear",
+        "genres": [
+          "workplace",
+          "suspense"
+        ],
+        "ageRating": "12+",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_rain_office"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "林舟是本案涉及的人物吗",
+        "林舟并非女性吗",
+        "林舟是女性吗",
+        "林舟仍然活着吗"
+      ],
+      "authorLabel": "项目内置示例",
+      "themePackId": "theme_rain_office",
+      "tags": {
+        "difficulty": "easy",
+        "taste": "clear",
+        "genre": "workplace",
+        "ageRating": "12+",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "项目内置示例",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_empty_rocking_chair",
+      "version": 1,
+      "title": "门边的空摇椅",
+      "surface": "女儿搬回老家照顾母亲。每天午后，母亲都对着门边的空摇椅摆上两杯茶，说：“他快到了。”女儿调查发现，那把摇椅属于母亲早已去世的丈夫。可当女儿准备收起摇椅时，母亲却准确叫出了女儿小时候最喜欢的乳名。女儿最终没有换锁，而是每天准时开门。",
+      "metadata": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genres": [
+          "heartwarming",
+          "daily"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "none",
+        "estimatedMinutes": 10,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_warm_home"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "女儿仍然活着吗",
+        "母亲仍然活着吗",
+        "丈夫仍然活着吗",
+        "丈夫已经去世吗"
+      ],
+      "authorLabel": "项目内置示例",
+      "themePackId": "theme_warm_home",
+      "tags": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genre": "heartwarming",
+        "ageRating": "ALL",
+        "estimatedMinutes": 10
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "项目内置示例",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_tutorial_light",
+      "version": 1,
+      "title": "教学关 · 最后一盏灯",
+      "surface": "夜里，店员打烊后发现门口站着一位老人。老人没有进店，只指着对面已经关门的书店。店员看着老人微笑，关掉了自己的最后一盏灯，却把门口的凳子留在原处。第二天，老人带着一本旧书又来道谢。",
+      "metadata": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "none",
+        "estimatedMinutes": 5,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v02",
+        "isTutorial": true
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "老人是来借钱的吗",
+        "店员在书店工作吗",
+        "店员帮助了老人吗",
+        "对面是一家书店吗"
+      ],
+      "authorLabel": "谜汤原创题库",
+      "themePackId": "theme_original_v02",
+      "tags": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 5
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创题库",
+        "label": "原创"
+      },
+      "isTutorial": true
+    },
+    {
+      "id": "puz_elevator_13",
+      "version": 1,
+      "title": "雨天的星星按钮",
+      "surface": "一位女士每天坐电梯到七楼，再走楼梯回十楼的家。下雨天她却能直接乘到十楼。邻居夸她坚持锻炼，她只是笑。后来邻居才知道，她手里一直按着一个旧按钮，按钮上画着一颗星星。",
+      "metadata": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "none",
+        "estimatedMinutes": 10,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v02"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "女士住在十楼吗",
+        "女士走楼梯只是为了锻炼吗",
+        "按钮与女士的女儿有关吗",
+        "女儿仍然活着吗"
+      ],
+      "authorLabel": "谜汤原创题库",
+      "themePackId": "theme_original_v02",
+      "tags": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 10
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创题库",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_midnight_bakery",
+      "version": 1,
+      "title": "午夜面包店",
+      "surface": "每天午夜，面包店都会烤一个并不出售的面包。店员以为老板在做实验，直到某天他发现面包被装进袋子，放在隔壁医院门口。袋子上写着同一个名字，而名字的主人三年前就已经出院。",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "none",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v02"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "午夜面包用于出售吗",
+        "面包被送到医院门口吗",
+        "纸袋上写着一个名字吗",
+        "名字属于老板的病友吗"
+      ],
+      "authorLabel": "谜汤原创题库",
+      "themePackId": "theme_original_v02",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创题库",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_lighthouse_letter",
+      "version": 1,
+      "title": "灯塔上的回信",
+      "surface": "守塔人每周都会把一封信系在海鸥脚上，任它飞向大海。新来的助手说海上没有收信地址。守塔人却每天认真收信，还把回信钉在灯塔墙上。直到助手看见第一张贴着旧邮票的信，寄信人竟是守塔人自己。",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "clear",
+        "genres": [
+          "suspense",
+          "folklore"
+        ],
+        "ageRating": "12+",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v02"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "守塔人把信寄给了自己吗",
+        "信件经过邮筒寄回灯塔吗",
+        "守塔人在纪念去世的搭档吗",
+        "搭档仍然活着吗"
+      ],
+      "authorLabel": "谜汤原创题库",
+      "themePackId": "theme_original_v02",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "clear",
+        "genre": "suspense",
+        "ageRating": "12+",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创题库",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_last_train",
+      "version": 1,
+      "title": "末班车的乘客",
+      "surface": "末班地铁到站后，司机发现车厢里还站着一个孩子。孩子没有哭，也没有票，只反复说要去终点站后面一站。司机按规定不能继续开车，便陪孩子坐在站台长椅上，直到一位老人喘着气跑来。",
+      "metadata": {
+        "difficulty": "hard",
+        "taste": "warm",
+        "genres": [
+          "campus",
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "none",
+        "estimatedMinutes": 20,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v02"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "孩子是去找爷爷吗",
+        "孩子被家人故意遗弃吗",
+        "孩子没有车票吗",
+        "地铁已经到达终点站吗"
+      ],
+      "authorLabel": "谜汤原创题库",
+      "themePackId": "theme_original_v02",
+      "tags": {
+        "difficulty": "hard",
+        "taste": "warm",
+        "genre": "campus",
+        "ageRating": "ALL",
+        "estimatedMinutes": 20
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创题库",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0008",
+      "version": 1,
+      "title": "多煮的一锅粥",
+      "surface": "社区食堂打烊前，周姨总把一锅粥装进旧保温桶，称它是“员工餐”，可员工明明已经吃过。经理追查食物浪费，发现桶每晚都空。周姨从不解释，直到经理偷偷跟到后门，看见清洁工老杜把桶抱回宿舍，却没有一个人向经理道谢。",
+      "metadata": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 10,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "周姨多煮了一小锅粥吗",
+        "粥被装进了旧保温桶吗",
+        "周姨说那是员工餐吗",
+        "员工们已经吃过饭了吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "beginner",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 10
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0009",
+      "version": 1,
+      "title": "倒着念的广播稿",
+      "surface": "每周五深夜，播音员沈岚都在空录音棚里把路况稿倒着念，再从最后一句正着说回来。实习生觉得她在恶作剧，偷偷笑出声，沈岚却立刻停下。制作人没有责备谁，只把“康复训练”四个字贴在门后；首播那天，沈岚一次也没有念错。",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genres": [
+          "workplace",
+          "heartwarming"
+        ],
+        "ageRating": "12+",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "沈岚倒着念过路况稿吗",
+        "她之后会恢复正常语序复述吗",
+        "训练安排在每周五深夜吗",
+        "练习时棚里没有听众吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genre": "workplace",
+        "ageRating": "12+",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0010",
+      "version": 1,
+      "title": "蓝盒里的旧刨子",
+      "surface": "木工铺收工后，老葛总把蓝工具箱锁起来，却从不带走。徒弟发现箱里只有一把断柄刨子和几卷废砂纸，趁师傅休假扔进废料堆。老葛回来第一次发火；一个月后，徒弟修好刨子，用它做了一只小木盒，把蓝箱重新摆回工作台中央。",
+      "metadata": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genres": [
+          "workplace",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 12,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "老葛每天锁蓝箱吗",
+        "老葛没有把蓝箱带回家吗",
+        "箱里有断柄刨子吗",
+        "蓝箱里有废砂纸吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genre": "workplace",
+        "ageRating": "ALL",
+        "estimatedMinutes": 12
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0011",
+      "version": 1,
+      "title": "降了一度的校歌",
+      "surface": "校庆排练时，音乐老师坚持把校歌降一个调，谱架上却仍摆着原调指挥牌。学生要求按谱唱，老师只收走牌子。演出前，一名刚做完咽喉手术的学生想退出，老师把新手抄谱发给大家，说：“一个都不能少。”台下掌声响起时，学生唱得并不高，却稳稳跟到了最后。",
+      "metadata": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genres": [
+          "campus",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 12,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "老师把校歌降调了吗",
+        "降调没有删掉歌曲旋律吗",
+        "谱架上有原调指挥牌吗",
+        "老师把指挥牌收走了吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "easy",
+        "taste": "warm",
+        "genre": "campus",
+        "ageRating": "ALL",
+        "estimatedMinutes": 12
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0012",
+      "version": 1,
+      "title": "第二张废料单",
+      "surface": "仓库主管发现，管理员每天把同一张废料单写两遍，第二张从不上交，上面还扎满针孔。主管怀疑他吃回扣，调来监控反复查看，却发现第二张总被贴进一只没有文字的回收箱。管理员说：“这张不是给账看的。”月底盘点，视障同事第一次独立分对了全部废料。",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genres": [
+          "workplace",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "管理员每天写两张废料单吗",
+        "第一张废料单交给账目了吗",
+        "第二张纸没有上交吗",
+        "第二张纸上有许多针孔吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genre": "workplace",
+        "ageRating": "ALL",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0013",
+      "version": 1,
+      "title": "路口等待的机器犬",
+      "surface": "导盲机器人“阿砾”连续三天在路口拒走，传感器却全部正常。测试员以为它把红色书包当成了障碍，准备重置。阿砾却绕开书包继续等提示音；工程师蹲下才发现，它真正避开的是松动翘起的盲道砖。",
+      "metadata": {
+        "difficulty": "beginner",
+        "taste": "clear",
+        "genres": [
+          "daily",
+          "scifi"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 10,
+        "playerCount": {
+          "min": 1,
+          "max": 3
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "阿砾连续三天停在同一路口吗",
+        "阿砾的传感器检查正常吗",
+        "阿砾在等通行提示音吗",
+        "机器人绕开了红色书包吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "beginner",
+        "taste": "clear",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 10
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0014",
+      "version": 1,
+      "title": "深夜的陪伴热线",
+      "surface": "陪伴热线连续七晚在同一时间接到一个不说话的电话，系统却显示“空号”。新话务员准备挂断，老师傅只回一句“今晚很好”。第八晚号码终于显示，家属随后打来道谢，老师傅却没有把来电内容念给任何人听。",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "heartwarming"
+        ],
+        "ageRating": "12+",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "连续七晚都有沉默来电吗",
+        "打电话的老人没有开口吗",
+        "老人挂电话前轻敲听筒了吗",
+        "老师傅说“今晚很好”了吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "12+",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    },
+    {
+      "id": "puz_0015",
+      "version": 1,
+      "title": "凌晨三点的盲文书",
+      "surface": "公司停用旧系统后，技术员陆川保留一台不联网的电脑，绿色指示灯每天凌晨三点亮起。经理以为是挖矿，审计拔掉电源，陆川第一次发火。第二天，储物间多出一叠带凸点的纸，盲人母亲摸着纸说：“这是他写给我的旅行札记。”",
+      "metadata": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genres": [
+          "daily",
+          "scifi",
+          "heartwarming"
+        ],
+        "ageRating": "ALL",
+        "horrorLevel": "low",
+        "estimatedMinutes": 15,
+        "playerCount": {
+          "min": 1,
+          "max": 4
+        },
+        "themePackId": "theme_original_v031"
+      },
+      "status": "PUBLISHED",
+      "suggestedQuestions": [
+        "旧电脑没有联网吗",
+        "电脑凌晨三点开始工作吗",
+        "审计把电脑断电了吗",
+        "陆川为断电发火了吗"
+      ],
+      "authorLabel": "谜汤原创内容组",
+      "themePackId": "theme_original_v031",
+      "tags": {
+        "difficulty": "medium",
+        "taste": "warm",
+        "genre": "daily",
+        "ageRating": "ALL",
+        "estimatedMinutes": 15
+      },
+      "publishedAt": "2026-11-30T00:00:00.000Z",
+      "source": {
+        "author": "谜汤原创内容组",
+        "label": "原创"
+      },
+      "isTutorial": false
+    }
+  ],
+  "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e"
+}

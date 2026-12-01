@@ -8,7 +8,7 @@ const now = "2026-11-30T00:00:00.000Z";
 function createHarness(playMode: "SOLO" | "MULTIPLAYER" = "SOLO", hostKind: "AI" | "HUMAN" = "AI") {
   const games = new MemoryGameRepository();
   const commands = new MemoryCommandRepository();
-  const kernel = new RuleKernel(new Map([[samplePuzzle.id, samplePuzzle]]), new LocalPolicyHost(samplePuzzle), games, commands);
+  const kernel = new RuleKernel(new Map([[`${samplePuzzle.id}:${samplePuzzle.version}`, samplePuzzle]]), new LocalPolicyHost(samplePuzzle), games, commands);
   const input: CreateGameInput = { gameId: "game_test", ownerId: "host", puzzle: samplePuzzle, playMode, hostKind, hostPlayerId: playMode === "SOLO" ? "host" : "p1", hostDisplayName: "玩家", now };
   return { games, commands, kernel, input };
 }

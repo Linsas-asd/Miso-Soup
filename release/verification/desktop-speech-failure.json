@@ -1,8 +1,8 @@
 {
-  "artifact": "E:\\海龟\\release\\0.3.0\\谜汤-0.3.0-portable.exe",
+  "artifact": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
   "degradedAudio": false,
   "speechFailure": true,
-  "startedAt": "2026-11-30T10:48:40.189Z",
+  "startedAt": "2026-12-01T02:06:37.627Z",
   "checks": [
     {
       "name": "packaged executable launched",
@@ -11,7 +11,7 @@
     {
       "name": "local API uses a dynamic loopback origin",
       "passed": true,
-      "details": "http://127.0.0.1:55872"
+      "details": "http://127.0.0.1:61817"
     },
     {
       "name": "speech backend failure is reproducible",
@@ -36,7 +36,7 @@
       ]
     },
     {
-      "name": "V0.3.0 menu label",
+      "name": "V0.3.2 menu label",
       "passed": true
     },
     {
@@ -100,6 +100,24 @@
         "ok": true,
         "bytes": 2736577
       }
+    },
+    {
+      "name": "packaged app reads the fifteen-puzzle shared publication catalog",
+      "passed": true,
+      "details": {
+        "status": "live",
+        "catalogVersion": "2026-11-30T00:00:00.000Z",
+        "catalogHash": "2183fa5e540b51ddb508711bc2cb54e1d41658dfe51d22bb2be7fa42553c869e",
+        "puzzleCount": 15
+      }
+    },
+    {
+      "name": "new V0.3.1 puzzle is visible in the player catalog",
+      "passed": true
+    },
+    {
+      "name": "player catalog has no private solution or graph",
+      "passed": true
     },
     {
       "name": "new game opens on the independent reading page",
@@ -344,14 +362,14 @@
     {
       "name": "sanitized diagnostics exist without questions, notes or credentials",
       "passed": true,
-      "details": "{\"at\":\"2026-11-30T10:48:48.348Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":55872,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-Q8DHNm\\\\save\"}\n{\"at\":\"2026-11-30T10:49:03.792Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":62000,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-Q8DHNm\\\\save\"}\n"
+      "details": "{\"at\":\"2026-12-01T02:06:50.131Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":61817,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n{\"at\":\"2026-12-01T02:07:11.662Z\",\"level\":\"info\",\"event\":\"local_api_ready\",\"host\":\"127.0.0.1\",\"port\":64055,\"saveDirectory\":\"C:\\\\Users\\\\ADMINI~1\\\\AppData\\\\Local\\\\Temp\\\\mitang-packaged-mCb4ku\\\\save\"}\n"
     },
     {
       "name": "local API port is reallocated after restart",
       "passed": true,
       "details": {
-        "firstOrigin": "http://127.0.0.1:55872",
-        "secondOrigin": "http://127.0.0.1:62000"
+        "firstOrigin": "http://127.0.0.1:61817",
+        "secondOrigin": "http://127.0.0.1:64055"
       }
     },
     {
@@ -414,126 +432,138 @@
     {
       "type": "warning",
       "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
-    },
-    {
-      "type": "warning",
-      "text": "System speech unavailable Error invoking remote method 'tts:speak': Error: spawn powershell.exe ENOENT"
     }
   ],
   "remoteRequests": [],
   "blockedAudioRequests": 0,
   "apiResponses": [
     {
-      "url": "http://127.0.0.1:55872/api/puzzles",
+      "url": "http://127.0.0.1:61817/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/health",
+      "url": "http://127.0.0.1:61817/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games",
+      "url": "http://127.0.0.1:61817/api/health",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/puzzles",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/catalog-status",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:61817/api/games",
       "status": 201
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 400
     },
     {
-      "url": "http://127.0.0.1:55872/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:61817/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/puzzles",
+      "url": "http://127.0.0.1:64055/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/health",
+      "url": "http://127.0.0.1:64055/api/catalog-status",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:64055/api/health",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/puzzles",
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:64055/api/puzzles",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/commands",
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7",
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/commands",
       "status": 200
     },
     {
-      "url": "http://127.0.0.1:62000/api/games/d74d5d55-aeba-4c2c-876c-81a953fec2f7/reveal",
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:64055/api/games/7546b2f2-73f2-471d-9116-63e8455911d6/reveal",
       "status": 200
     }
   ],
   "runs": [
     {
-      "url": "http://127.0.0.1:55872"
+      "url": "http://127.0.0.1:61817"
     },
     {
-      "url": "http://127.0.0.1:62000"
+      "url": "http://127.0.0.1:64055"
     }
   ],
   "readingScreenshot": "E:\\海龟\\release\\verification\\desktop-speech-failure-reading.png",

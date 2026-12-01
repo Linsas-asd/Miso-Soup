@@ -1,0 +1,113 @@
+{
+  "startedAt": "2026-12-01T02:07:28.124Z",
+  "installer": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-安装包.exe",
+  "portable": "E:\\海龟\\release\\0.3.2\\谜汤-0.3.2-portable.exe",
+  "installDirectory": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\install",
+  "profile": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\profile",
+  "checks": [
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "silent NSIS installation",
+      "passed": true,
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\install\\谜汤.exe"
+    },
+    {
+      "name": "installed app creates an independent test save",
+      "passed": true,
+      "details": {
+        "gameId": "7a0dc667-3797-424f-a748-041e5494dde9",
+        "puzzleId": "puz_tutorial_light",
+        "hintStatus": 200,
+        "catalogCount": 15,
+        "hasNewPuzzle": true
+      }
+    },
+    {
+      "name": "installed app reads all fifteen puzzles including the new publication",
+      "passed": true,
+      "details": {
+        "gameId": "7a0dc667-3797-424f-a748-041e5494dde9",
+        "puzzleId": "puz_tutorial_light",
+        "hintStatus": 200,
+        "catalogCount": 15,
+        "hasNewPuzzle": true
+      }
+    },
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "same-version NSIS reinstall completes",
+      "passed": true
+    },
+    {
+      "name": "reinstall preserves game operations and local notes",
+      "passed": true,
+      "details": {
+        "status": 200,
+        "version": 1,
+        "hints": 1,
+        "notes": {
+          "puz_tutorial_light": "NSIS 覆盖安装与卸载保留测试"
+        }
+      }
+    },
+    {
+      "name": "NSIS uninstaller exists",
+      "passed": true,
+      "details": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\mitang-nsis-test-0yMqge\\install\\Uninstall 谜汤.exe"
+    },
+    {
+      "name": "installer process exits successfully",
+      "passed": true,
+      "details": {
+        "code": 0
+      }
+    },
+    {
+      "name": "silent NSIS uninstall removes application files",
+      "passed": true
+    },
+    {
+      "name": "uninstall retains external test save",
+      "passed": true
+    },
+    {
+      "name": "portable automatically restores the retained save after uninstall",
+      "passed": true
+    },
+    {
+      "name": "portable can resume save retained after uninstall",
+      "passed": true,
+      "details": {
+        "savedId": "7a0dc667-3797-424f-a748-041e5494dde9",
+        "status": 200,
+        "version": 1,
+        "continueAvailable": true,
+        "restoredNote": "NSIS 覆盖安装与卸载保留测试",
+        "noteAfterUninstall": "NSIS 覆盖安装与卸载保留测试"
+      }
+    },
+    {
+      "name": "no renderer exceptions during NSIS lifecycle",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "exceptions": [],
+  "sha256": {
+    "installer": "06f124dcc10a75724188df36e61caa63347f2364f843a401a800dbfbfb34c181",
+    "portable": "bdb284b415b8d85cc059730c741def3ced1742b2b301a0ce63737ebc0ca33683"
+  },
+  "passed": true
+}

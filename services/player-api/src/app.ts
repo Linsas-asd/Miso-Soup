@@ -1,6 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PublishedPuzzleDocumentError } from "../../../packages/domain/src/index.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { resolve } from "node:path";
+import { loadPuzzleStorageConfig } from "../../../packages/domain/src/index.ts";
 import { PLAYER_AUDIENCE, type EmailMessage, type EmailProvider, type PlayerStore, type PlayerToken, type PlayerUser } from "../../../packages/player-contracts/src/index.ts";
 import { FilePublishedPuzzleSource, type PublishedPuzzleSource } from "./catalog.ts";
 import { hashPassword, validatePassword, verifyPassword } from "./password.ts";
@@ -15,7 +17,7 @@ const GENERIC_MESSAGE = "If the account is eligible, an email has been sent.";
 const AUDIT_PATHS = new Set([
   "/api/health", "/api/auth/register", "/api/auth/verify", "/api/auth/login", "/api/auth/logout",
   "/api/password/change", "/api/password/reset/request", "/api/password/reset", "/api/me",
-  "/api/published-puzzles", "/api/stats", "/api/notes",
+  "/api/published-puzzles", "/api/catalog-status", "/api/stats", "/api/notes",
 ]);
 
 export interface AuditEvent { traceId: string; operation: string; result: string; }
@@ -155,9 +157,10 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
   const port = options.port ?? 4100;
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("PLAYER_API_PORT must be an integer from 0 to 65535");
   const origins = parseOrigins(options.origins ?? []);
-  const store = options.store ?? createDefaultStore(process.env.PLAYER_DATA_DIR ?? "./data/player");
+  const storageConfig = loadPuzzleStorageConfig();
+  const store = options.store ?? createDefaultStore(storageConfig.playerStorePath);
   const emailProvider = options.emailProvider ?? new UnconfiguredEmailProvider();
-  const puzzles = options.puzzles ?? new FilePublishedPuzzleSource(process.env.PLAYER_PUZZLES_FILE || undefined);
+  const puzzles = options.puzzles ?? new FilePublishedPuzzleSource(storageConfig.publishedCatalogPath, resolve(storageConfig.playerStorePath, "catalog-cache.json"));
   const now = options.now ?? Date.now;
   const logger = options.logger ?? ((event: AuditEvent) => console.log(JSON.stringify(event)));
   const loginLimiter = new RateLimiter(LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, now);
@@ -357,6 +360,11 @@ export function createPlayerApi(options: PlayerApiOptions): PlayerApi {
 
     if (path === "/api/published-puzzles" && request.method === "GET") {
       return { status: 200, body: { data: await puzzles.load(), traceId } };
+    }
+
+    if (path === "/api/catalog-status" && request.method === "GET") {
+      const result = puzzles.loadWithStatus ? await puzzles.loadWithStatus() : { puzzles: await puzzles.load(), status: "live" as const };
+      return { status: result.status === "unavailable" ? 503 : 200, body: { data: { status: result.status, puzzleCount: result.puzzles.length, catalogVersion: result.catalogVersion, catalogHash: result.catalogHash }, traceId } };
     }
 
     if (path === "/api/me" && request.method === "GET") {

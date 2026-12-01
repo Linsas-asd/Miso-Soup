@@ -1,14 +1,32 @@
 import { samplePuzzle } from "../../../packages/domain/src/sample-puzzle.ts";
 import { extraPuzzles } from "./extra-puzzles.ts";
-import type { PuzzlePackage, QuestionPolicy } from "../../../packages/domain/src/types.ts";
+import { V031_PUZZLES } from "./v031-puzzles.ts";
+import type { JudgeOutcome, PuzzlePackage, PuzzleTestCase, QuestionPolicy } from "../../../packages/domain/src/types.ts";
 
 type PolicyRow = [string, string, QuestionPolicy["expectedAnswer"], string[], string[]];
+
+function qualityTests(policies: QuestionPolicy[]): PuzzleTestCase[] {
+  const positive = policies.find((policy) => policy.id === "q_mother_dementia")!;
+  const negative = policies.find((policy) => policy.expectedAnswer === "NO" && !/[不没无]/.test(policy.intent))!;
+  const wrong = policies.filter((policy) => policy.expectedAnswer === "NO").at(-1)!;
+  const unknown = policies.find((policy) => policy.expectedAnswer === "UNDETERMINED")!;
+  const irrelevant = policies.find((policy) => policy.expectedAnswer === "IRRELEVANT")!;
+  const rejected = (expected: JudgeOutcome): JudgeOutcome[] => (["YES", "NO", "UNDETERMINED", "IRRELEVANT", "REPHRASE"] as const).filter((outcome) => outcome !== expected);
+  return [
+    { id: "t_rocking_synonym", question: "母亲患有阿尔茨海默病吗", expectedOutcome: "YES", unacceptableOutcomes: rejected("YES"), policyId: positive.id, category: "synonym", rationale: "用诊断名称的完整问法确认疾病事实。" },
+    { id: "t_rocking_negation", question: `不是${negative.intent.replace(/[。吗]/g, "")}吗`, expectedOutcome: "NO", unacceptableOutcomes: rejected("NO"), policyId: negative.id, category: "negation", rationale: "以反问形式提出错误判断，应明确否认该判断。" },
+    { id: "t_rocking_wrong_answer", question: wrong.examples[1]!, expectedOutcome: "NO", unacceptableOutcomes: rejected("NO"), policyId: wrong.id, category: "wrong_answer", rationale: "明确错误答案必须被真相否决。" },
+    { id: "t_rocking_ambiguous", question: unknown.examples[1]!, expectedOutcome: "UNDETERMINED", unacceptableOutcomes: rejected("UNDETERMINED"), policyId: unknown.id, category: "ambiguous", rationale: "故事未提供该细节，应保留未知。" },
+    { id: "t_rocking_compound", question: `${positive.examples[0]}，并且${negative.examples[0]}`, expectedOutcome: "REPHRASE", unacceptableOutcomes: rejected("REPHRASE"), category: "compound", rationale: "两个独立的是非事实必须拆开询问。" },
+    { id: "t_rocking_irrelevant", question: irrelevant.examples[1]!, expectedOutcome: "IRRELEVANT", unacceptableOutcomes: rejected("IRRELEVANT"), policyId: irrelevant.id, category: "irrelevant", rationale: "与汤面异常无关的细节应被排除。" },
+  ];
+}
 
 function createPuzzle(input: Omit<PuzzlePackage, "questionPolicies" | "testCases" | "schemaVersion" | "createdAt" | "updatedAt" | "status"> & { rows: PolicyRow[] }): PuzzlePackage {
   const questionPolicies: QuestionPolicy[] = input.rows.map(([id, intent, expectedAnswer, evidenceFactIds, eyeIds]) => ({
     id,
     intent,
-    examples: [`${intent}吗`, intent],
+    examples: [`${intent}吗`, intent, ...(expectedAnswer === "NO" && !/[不没无]/.test(intent) ? [`不是${intent.replace(/[。吗]/g, "")}吗`] : [])],
     expectedAnswer,
     evidenceFactIds,
     eyeIds,
@@ -19,7 +37,7 @@ function createPuzzle(input: Omit<PuzzlePackage, "questionPolicies" | "testCases
     ...puzzle,
     schemaVersion: "2.0.0",
     questionPolicies,
-    testCases: questionPolicies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0] ?? "", expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: "normal" })),
+    testCases: [...questionPolicies.map((policy, index) => ({ id: `test_${index + 1}`, question: policy.examples[0] ?? "", expectedOutcome: policy.expectedAnswer, policyId: policy.id, category: "normal" as const })), ...qualityTests(questionPolicies)],
     status: "PUBLISHED",
     createdAt: "2026-11-30T00:00:00.000Z",
     updatedAt: "2026-11-30T00:00:00.000Z",
@@ -27,6 +45,30 @@ function createPuzzle(input: Omit<PuzzlePackage, "questionPolicies" | "testCases
 }
 
 const rockingChair = createPuzzle({
+  narrative: {
+    roles: [
+      { id: "role_daughter", name: "女儿", description: "搬回老家照顾母亲，最终选择保留旧物并陪伴。" },
+      { id: "role_mother", name: "母亲", description: "患阿尔茨海默病，记忆停留在丈夫仍在家的过去。" },
+      { id: "role_husband", name: "丈夫", description: "已经去世，空摇椅与两杯茶都源于他的生活习惯。" },
+    ],
+    locations: [
+      { id: "location_home", name: "老家住所", description: "女儿照顾母亲、每天午后开门等待的地方。" },
+      { id: "location_door", name: "门边", description: "空摇椅与两杯茶摆放的位置。" },
+    ],
+    objects: [
+      { id: "object_chair", name: "空摇椅", description: "丈夫生前喝茶的位置，女儿最终没有收走。" },
+      { id: "object_tea", name: "两杯茶", description: "母亲每天午后保留的两人喝茶习惯。" },
+      { id: "object_lock", name: "旧门锁", description: "丈夫留下的锁，女儿没有更换。" },
+    ],
+    timeline: [
+      { id: "time_past", time: "丈夫生前", event: "丈夫每天在门边摇椅上喝茶，母亲形成准备两杯茶的习惯。", factId: "f_husband" },
+      { id: "time_return", time: "女儿搬回后", event: "母亲每天午后对空摇椅摆两杯茶，说丈夫快到了。", factId: "f_tea" },
+      { id: "time_nickname", time: "女儿调查期间", event: "母亲叫出女儿儿时乳名，把女儿认成年轻时的自己。", factId: "f_nickname" },
+      { id: "time_choice", time: "最后", event: "女儿保留摇椅与旧锁，每天准时开门陪伴。", factId: "f_company" },
+    ],
+    causality: { rootCauseFactId: "f_dementia", surfaceFactId: "f_waiting", explanation: "母亲的记忆停留在丈夫仍在的时期，因此每天午后仍为亡夫摆茶、对空摇椅等待；女儿的乳名记忆与最终陪伴选择，都来自理解这一记忆错位。" },
+    audioRequirements: ["午后老宅环境声与摇椅轻响构成安静的等待氛围。", "母亲叫乳名时只保留她的声音，不做疾病提示音。", "茶杯轻碰与开门声表现陪伴，不使用恐怖或幽灵音效。"],
+  },
   id: "puz_empty_rocking_chair",
   version: 1,
   title: "门边的空摇椅",
@@ -58,6 +100,14 @@ const rockingChair = createPuzzle({
       { id: "edge_6", from: "f_daughter", relation: "chooses", to: "f_company" },
       { id: "edge_7", from: "f_daughter", relation: "keeps", to: "f_lock" },
       { id: "edge_8", from: "f_daughter", relation: "supports", to: "f_mother" },
+      { id: "edge_9", from: "f_dementia", relation: "causes", to: "f_waiting" },
+      { id: "edge_10", from: "f_dementia", relation: "causes", to: "f_nickname" },
+      { id: "edge_11", from: "f_nickname", relation: "leads_daughter_to_choose", to: "f_company" },
+      { id: "edge_12", from: "f_company", relation: "preserves", to: "f_chair" },
+      { id: "edge_13", from: "f_company", relation: "preserves", to: "f_tea" },
+      { id: "edge_14", from: "f_company", relation: "preserves", to: "f_lock" },
+      { id: "edge_15", from: "f_dementia", relation: "rules_out", to: "f_ghost" },
+      { id: "edge_16", from: "f_dementia", relation: "rules_out", to: "f_theft" },
     ],
   },
   eyes: [
@@ -100,4 +150,4 @@ const rockingChair = createPuzzle({
   ],
 });
 
-export const builtInPuzzles: PuzzlePackage[] = [samplePuzzle, rockingChair, ...extraPuzzles];
+export const builtInPuzzles: PuzzlePackage[] = [samplePuzzle, rockingChair, ...extraPuzzles, ...V031_PUZZLES];
